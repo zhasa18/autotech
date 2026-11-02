@@ -1,0 +1,16 @@
+spring:
+  application:
+    name: autotech
+  profiles:
+    default: dev # used only when no profile is set; a deployed app would set SPRING_PROFILES_ACTIVE
+  jpa:
+    open-in-view: false # keep database work inside services, not during page rendering
+    hibernate:
+      ddl-auto: validate # Flyway owns the schema; Hibernate only checks that it matches
+
+management:
+  endpoint:
+    health:
+      group:
+        readiness:
+          include: readinessState,db

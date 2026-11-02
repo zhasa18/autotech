@@ -1,0 +1,52 @@
+package com.autotech;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
+
+@Import(TestcontainersConfiguration.class)
+@SpringBootTest
+@Transactional // each test rolls back, so inserted rows don't leak into other tests
+class FlywayMigrationTests {
+
+	private final Flyway flyway;
+	private final JdbcTemplate jdbcTemplate;
+
+	@Autowired // JUnit needs this to constructor-inject in a test class; main code doesn't
+	FlywayMigrationTests(Flyway flyway, JdbcTemplate jdbcTemplate) {
+		this.flyway = flyway;
+		this.jdbcTemplate = jdbcTemplate;
+	}
+
+	@Test
+	void allMigrationsAreApplied() {
+		assertThat(flyway.info().applied()).isNotEmpty();
+		assertThat(flyway.info().pending()).isEmpty();
+	}
+
+	@Test
+	void customerGetsGeneratedIdAndDefaults() {
+		var id = jdbcTemplate.queryForObject(
+				"INSERT INTO customer (name) VALUES ('Sam Rivera') RETURNING id", Long.class);
+
+		assertThat(id).isNotNull().isPositive();
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT version FROM customer WHERE id = ?", Long.class, id)).isZero();
+	}
+
+	@Test
+	void blankCustomerNameIsRejected() {
+		assertThatThrownBy(() -> jdbcTemplate.update("INSERT INTO customer (name) VALUES ('   ')"))
+				.isInstanceOf(DataIntegrityViolationException.class)
+				.hasMessageContaining("ck_customer_name_not_blank");
+	}
+
+}

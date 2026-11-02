@@ -1,0 +1,6 @@
+# Local development only: matches compose.yaml
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/autotech
+    username: autotech
+    password: autotech
