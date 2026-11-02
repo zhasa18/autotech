@@ -4,7 +4,7 @@ CREATE TABLE customer (
     phone      VARCHAR(30),
     email      VARCHAR(254),
     created_at TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    version    BIGINT       NOT NULL DEFAULT 0, -- for optimistic locking (@Version)
+    version    BIGINT       NOT NULL DEFAULT 0,
     CONSTRAINT pk_customer PRIMARY KEY (id),
     CONSTRAINT ck_customer_name_not_blank CHECK (btrim(name) <> '')
 );

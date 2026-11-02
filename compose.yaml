@@ -4,18 +4,17 @@ services:
     environment:
       - 'POSTGRES_DB=autotech'
       - 'POSTGRES_USER=autotech'
-      - 'POSTGRES_PASSWORD=autotech' # local development only
+      - 'POSTGRES_PASSWORD=autotech'
     ports:
-      - '127.0.0.1:5432:5432' # fixed port, reachable only from this machine
+      - '127.0.0.1:5432:5432'
     volumes:
-      - 'autotech-db:/var/lib/postgresql/data' # named volume: survives `docker compose down`
+      - 'autotech-db:/var/lib/postgresql/data'
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U autotech -d autotech']
       interval: 5s
       timeout: 5s
       retries: 10
     labels:
-      # Spring Boot still starts this service, but the connection comes from application-dev.yml
       org.springframework.boot.ignore: 'true'
 
 volumes:

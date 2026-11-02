@@ -14,13 +14,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
-@Transactional // each test rolls back, so inserted rows don't leak into other tests
+@Transactional
 class FlywayMigrationTests {
 
 	private final Flyway flyway;
 	private final JdbcTemplate jdbcTemplate;
 
-	@Autowired // JUnit needs this to constructor-inject in a test class; main code doesn't
+	@Autowired
 	FlywayMigrationTests(Flyway flyway, JdbcTemplate jdbcTemplate) {
 		this.flyway = flyway;
 		this.jdbcTemplate = jdbcTemplate;
