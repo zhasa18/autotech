@@ -21,6 +21,8 @@ Java 21, Spring Boot 4, Maven, Thymeleaf, Spring Data JPA, PostgreSQL 16, Flyway
 
 This starts Postgres through Docker Compose and runs the app on http://localhost:8080. Log in with the username `user` and the generated password printed in the startup log.
 
+To run it in the background instead, use `./start.sh`. It waits until the app is ready, then prints the URL and login password; logs go to `.run/app.log`. `./stop.sh` stops the app and Postgres, and keeps the database data.
+
 Database settings can be overridden with `DB_URL`, `DB_USERNAME` and `DB_PASSWORD`. The defaults are for local development only.
 
 ## Test
