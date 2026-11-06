@@ -16,8 +16,9 @@
 		<module name="UnusedImports"/>
 		<module name="IllegalImport">
 			<!-- No Lombok and no JUnit 4 (project conventions) -->
-			<property name="illegalPkgs" value="lombok, org.junit"/>
-			<property name="illegalClasses" value="org.junit.Test, org.junit.Assert"/>
+			<!-- Regex mode so JUnit 5 (org.junit.jupiter / org.junit.platform) stays allowed -->
+			<property name="regexp" value="true"/>
+			<property name="illegalPkgs" value="lombok, org\.junit(?!\.jupiter|\.platform)"/>
 		</module>
 
 		<!-- Bugs and risky code -->
