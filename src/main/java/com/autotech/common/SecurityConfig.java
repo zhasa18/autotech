@@ -12,12 +12,11 @@ public class SecurityConfig {
 	@Bean
 	SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 		return http
-				.authorizeHttpRequests(auth -> auth
-						.requestMatchers("/actuator/health/**").permitAll()
-						.anyRequest().authenticated())
-				.formLogin(Customizer.withDefaults())
-				.httpBasic(Customizer.withDefaults())
-				.build();
+			.authorizeHttpRequests(
+					auth -> auth.requestMatchers("/actuator/health/**").permitAll().anyRequest().authenticated())
+			.formLogin(Customizer.withDefaults())
+			.httpBasic(Customizer.withDefaults())
+			.build();
 	}
 
 }

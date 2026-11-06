@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 class FlywayMigrationTests {
 
 	private final Flyway flyway;
+
 	private final JdbcTemplate jdbcTemplate;
 
 	@Autowired
@@ -34,19 +35,18 @@ class FlywayMigrationTests {
 
 	@Test
 	void customerGetsGeneratedIdAndDefaults() {
-		var id = jdbcTemplate.queryForObject(
-				"INSERT INTO customer (name) VALUES ('Sam Rivera') RETURNING id", Long.class);
+		var id = jdbcTemplate.queryForObject("INSERT INTO customer (name) VALUES ('Sam Rivera') RETURNING id",
+				Long.class);
 
 		assertThat(id).isNotNull().isPositive();
-		assertThat(jdbcTemplate.queryForObject(
-				"SELECT version FROM customer WHERE id = ?", Long.class, id)).isZero();
+		assertThat(jdbcTemplate.queryForObject("SELECT version FROM customer WHERE id = ?", Long.class, id)).isZero();
 	}
 
 	@Test
 	void blankCustomerNameIsRejected() {
 		assertThatThrownBy(() -> jdbcTemplate.update("INSERT INTO customer (name) VALUES ('   ')"))
-				.isInstanceOf(DataIntegrityViolationException.class)
-				.hasMessageContaining("ck_customer_name_not_blank");
+			.isInstanceOf(DataIntegrityViolationException.class)
+			.hasMessageContaining("ck_customer_name_not_blank");
 	}
 
 }
