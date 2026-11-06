@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.autotech</groupId>
 	<artifactId>autotech</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
+	<version>1.0.0</version>
 	<name>autotech</name>
 	<description/>
 	<url/>

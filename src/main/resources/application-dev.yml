@@ -1,5 +1,5 @@
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/autotech
-    username: autotech
-    password: autotech
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/autotech}
+    username: ${DB_USERNAME:autotech}
+    password: ${DB_PASSWORD:autotech}

@@ -3,14 +3,25 @@ spring:
     name: autotech
   profiles:
     default: dev
+  threads:
+    virtual:
+      enabled: true
+  mvc:
+    problemdetails:
+      enabled: true
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: validate
 
+server:
+  shutdown: graceful
+
 management:
   endpoint:
     health:
+      probes:
+        enabled: true
       group:
         readiness:
           include: readinessState,db
