@@ -1,0 +1,172 @@
+package com.autotech.invoice;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+
+import com.autotech.customer.Customer;
+import com.autotech.vehicle.Vehicle;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import org.hibernate.annotations.Generated;
+
+@Entity
+@Table(name = "invoice")
+public class Invoice {
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+
+	// Assigned by Postgres from invoice_number_seq; Hibernate reads it back after the
+	// insert.
+	@Generated
+	@Column(name = "invoice_number", insertable = false, updatable = false)
+	private Long invoiceNumber;
+
+	@Column(name = "invoice_date", nullable = false)
+	private LocalDate invoiceDate;
+
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "customer_id", nullable = false)
+	private Customer customer;
+
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "vehicle_id")
+	private Vehicle vehicle;
+
+	@Column(name = "odometer")
+	private Integer odometer;
+
+	@Column(name = "payment_method", length = 30)
+	private String paymentMethod;
+
+	@Column(name = "amount_paid_cents", nullable = false)
+	private long amountPaidCents;
+
+	@Column(name = "notes", length = 1000)
+	private String notes;
+
+	@Generated
+	@Column(name = "created_at", insertable = false, updatable = false)
+	private Instant createdAt;
+
+	@Version
+	@Column(name = "version")
+	private long version;
+
+	@OneToMany(mappedBy = "invoice", cascade = CascadeType.ALL, orphanRemoval = true)
+	@OrderBy("sortOrder")
+	private final List<LineItem> lineItems = new ArrayList<>();
+
+	protected Invoice() {
+	}
+
+	public Invoice(Customer customer, Vehicle vehicle, LocalDate invoiceDate, Integer odometer, String paymentMethod,
+			String notes) {
+		this.customer = Objects.requireNonNull(customer, "customer");
+		this.invoiceDate = Objects.requireNonNull(invoiceDate, "invoiceDate");
+		if (odometer != null && odometer < 0) {
+			throw new IllegalArgumentException("Odometer must not be negative");
+		}
+		if (vehicle != null && !belongsTo(vehicle, customer)) {
+			throw new IllegalArgumentException("Vehicle does not belong to this customer");
+		}
+		this.vehicle = vehicle;
+		this.odometer = odometer;
+		this.paymentMethod = paymentMethod;
+		this.notes = notes;
+	}
+
+	// Compares ids because one side may be a Hibernate lazy proxy; getId() on a proxy
+	// does
+	// not initialize it.
+	private static boolean belongsTo(Vehicle vehicle, Customer customer) {
+		if (vehicle.getCustomer() == customer) {
+			return true;
+		}
+		Long ownerId = vehicle.getCustomer().getId();
+		return ownerId != null && ownerId.equals(customer.getId());
+	}
+
+	public LineItem addLineItem(LineItemType type, String description, BigDecimal quantity, long unitPriceCents) {
+		var item = new LineItem(this, type, description, quantity, unitPriceCents, lineItems.size());
+		lineItems.add(item);
+		return item;
+	}
+
+	public void recordPayment(long cents) {
+		if (cents <= 0) {
+			throw new IllegalArgumentException("Payment must be greater than zero");
+		}
+		amountPaidCents = Math.addExact(amountPaidCents, cents);
+	}
+
+	public InvoiceTotals totals() {
+		return InvoiceTotals.of(lineItems, amountPaidCents);
+	}
+
+	public List<LineItem> getLineItems() {
+		return Collections.unmodifiableList(lineItems);
+	}
+
+	public Long getId() {
+		return id;
+	}
+
+	public Long getInvoiceNumber() {
+		return invoiceNumber;
+	}
+
+	public LocalDate getInvoiceDate() {
+		return invoiceDate;
+	}
+
+	public Customer getCustomer() {
+		return customer;
+	}
+
+	public Vehicle getVehicle() {
+		return vehicle;
+	}
+
+	public Integer getOdometer() {
+		return odometer;
+	}
+
+	public String getPaymentMethod() {
+		return paymentMethod;
+	}
+
+	public long getAmountPaidCents() {
+		return amountPaidCents;
+	}
+
+	public String getNotes() {
+		return notes;
+	}
+
+	public Instant getCreatedAt() {
+		return createdAt;
+	}
+
+	public long getVersion() {
+		return version;
+	}
+
+}

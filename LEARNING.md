@@ -50,7 +50,16 @@ That's auto-configuration.
   settings are needed in tests.
 - `@Transactional` on a test class rolls back after each test.
 
+## Domain model (customer, vehicle, invoice, line item)
+- `insertable = false` means the `invoice_number` column is left out of the writes, so Postgres fills it in
+  from the sequence.
+- The repository test calls `entityManager.clear()` before reloading to clear cached data, so the reload
+  comes from the database.
+
 ## Questions to check myself
+- What does `@Generated` do for `invoiceNumber`, and what breaks without it?
+- Why is rounding done one line at a time, in one method, instead of on the total?
+- Why is quantity a `BigDecimal` and not a `double`?
 - Why is `ddl-auto` set to `validate` rather than `update`?
 - What happens if I edit `V1__init.sql` after it has been applied?
 - Why does the `customer` table check for blank names when the form will validate them too?
