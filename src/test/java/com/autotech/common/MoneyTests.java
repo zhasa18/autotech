@@ -12,6 +12,7 @@ class MoneyTests {
 	@Test
 	void wholeDollarsConvertToCents() {
 		assertThat(Money.toCents(new BigDecimal("12"))).isEqualTo(1200);
+		assertThat(Money.toCents(new BigDecimal("45"))).isEqualTo(4500);
 	}
 
 	@Test
@@ -22,6 +23,7 @@ class MoneyTests {
 	@Test
 	void singleDecimalPlaceConvertsToCents() {
 		assertThat(Money.toCents(new BigDecimal("0.5"))).isEqualTo(50);
+		assertThat(Money.toCents(new BigDecimal("45.5"))).isEqualTo(4550);
 	}
 
 	@Test

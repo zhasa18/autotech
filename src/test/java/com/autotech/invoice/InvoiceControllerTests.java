@@ -164,6 +164,37 @@ class InvoiceControllerTests {
 	}
 
 	@Test
+	void invalidVinShowsFieldErrorAndSavesNothing() throws Exception {
+		mockMvc.perform(validSave("vehicleVin", "1HGCV1F30KA00000"))
+			.andExpect(status().isOk())
+			.andExpect(view().name("invoice/form"))
+			.andExpect(model().attributeHasFieldErrors("invoiceForm", "vehicleVin"))
+			.andExpect(content().string(containsString("VIN must be 17")));
+
+		verifyNoInteractions(invoiceService);
+	}
+
+	@Test
+	void negativeUnitPriceShowsFieldErrorAndSavesNothing() throws Exception {
+		mockMvc.perform(validSave("lineItems[0].unitPrice", "-5.00"))
+			.andExpect(status().isOk())
+			.andExpect(view().name("invoice/form"))
+			.andExpect(model().attributeHasFieldErrors("invoiceForm", "lineItems[0].unitPrice"));
+
+		verifyNoInteractions(invoiceService);
+	}
+
+	@Test
+	void negativeAmountPaidShowsFieldErrorAndSavesNothing() throws Exception {
+		mockMvc.perform(validSave("amountPaid", "-1"))
+			.andExpect(status().isOk())
+			.andExpect(view().name("invoice/form"))
+			.andExpect(model().attributeHasFieldErrors("invoiceForm", "amountPaid"));
+
+		verifyNoInteractions(invoiceService);
+	}
+
+	@Test
 	void nonNumericUnitPriceShowsFriendlyMessageInsteadOfFailing() throws Exception {
 		mockMvc.perform(validSave("lineItems[0].unitPrice", "abc"))
 			.andExpect(status().isOk())
