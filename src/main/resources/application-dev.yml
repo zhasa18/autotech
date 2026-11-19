@@ -3,3 +3,7 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/autotech}
     username: ${DB_USERNAME:autotech}
     password: ${DB_PASSWORD:autotech}
+  security:
+    user:
+      name: staff
+      password: autotech-dev
