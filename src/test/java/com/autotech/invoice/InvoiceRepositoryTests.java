@@ -85,6 +85,55 @@ class InvoiceRepositoryTests {
 	}
 
 	@Test
+	void removedLineItemIsDeletedFromDatabase() {
+		var invoice = new Invoice(saveCustomer(), null, LocalDate.of(2026, 1, 15), null, null, null);
+		invoice.addLineItem(LineItemType.PART, "Front bumper cover", BigDecimal.ONE, 4599);
+		var removed = invoice.addLineItem(LineItemType.PART, "Headlight", BigDecimal.ONE, 7000);
+		invoice.addLineItem(LineItemType.LABOR, "Body work", BigDecimal.ONE, 8533);
+		var id = invoiceRepository.save(invoice).getId();
+		entityManager.flush();
+
+		invoice.removeLineItem(removed);
+		invoiceRepository.save(invoice);
+		entityManager.flush();
+		entityManager.clear();
+
+		var reloaded = invoiceRepository.findById(id).orElseThrow();
+		assertThat(reloaded.getLineItems()).extracting(LineItem::getDescription)
+			.containsExactly("Front bumper cover", "Body work");
+		assertThat(reloaded.getLineItems()).extracting(LineItem::getSortOrder).containsExactly(0, 1);
+	}
+
+	@Test
+	void updatedLineItemDetailsAndPaymentArePersistedAndBumpItemVersion() {
+		var invoice = new Invoice(saveCustomer(), null, LocalDate.of(2026, 1, 15), null, null, null);
+		var item = invoice.addLineItem(LineItemType.PART, "Front bumper cover", BigDecimal.ONE, 4599, "old");
+		var id = invoiceRepository.save(invoice).getId();
+		entityManager.flush();
+		var versionBefore = item.getVersion();
+
+		invoice.updateLineItem(item, LineItemType.PART, "Rear bumper cover", new BigDecimal("2.5"), 5000, "new");
+		invoice.updateDetails(54000, "CARD", "Left keys at desk");
+		invoice.correctAmountPaid(2500);
+		invoiceRepository.save(invoice);
+		entityManager.flush();
+		entityManager.clear();
+
+		var reloaded = invoiceRepository.findById(id).orElseThrow();
+		assertThat(reloaded.getOdometer()).isEqualTo(54000);
+		assertThat(reloaded.getPaymentMethod()).isEqualTo("CARD");
+		assertThat(reloaded.getNotes()).isEqualTo("Left keys at desk");
+		assertThat(reloaded.getAmountPaidCents()).isEqualTo(2500);
+		assertThat(reloaded.getLineItems()).hasSize(1);
+		var reloadedItem = reloaded.getLineItems().get(0);
+		assertThat(reloadedItem.getDescription()).isEqualTo("Rear bumper cover");
+		assertThat(reloadedItem.getQuantity()).isEqualByComparingTo(new BigDecimal("2.5"));
+		assertThat(reloadedItem.getUnitPriceCents()).isEqualTo(5000);
+		assertThat(reloadedItem.getNotes()).isEqualTo("new");
+		assertThat(reloadedItem.getVersion()).isGreaterThan(versionBefore);
+	}
+
+	@Test
 	void invoiceNumbersAreDistinctAndIncreasing() {
 		var customer = saveCustomer();
 

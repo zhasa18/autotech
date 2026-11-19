@@ -81,9 +81,7 @@ public class Invoice {
 			String notes) {
 		this.customer = Objects.requireNonNull(customer, "customer");
 		this.invoiceDate = Objects.requireNonNull(invoiceDate, "invoiceDate");
-		if (odometer != null && odometer < 0) {
-			throw new IllegalArgumentException("Odometer must not be negative");
-		}
+		requireValidOdometer(odometer);
 		if (vehicle != null && !belongsTo(vehicle, customer)) {
 			throw new IllegalArgumentException("Vehicle does not belong to this customer");
 		}
@@ -104,10 +102,59 @@ public class Invoice {
 		return ownerId != null && ownerId.equals(customer.getId());
 	}
 
+	private static void requireValidOdometer(Integer odometer) {
+		if (odometer != null && odometer < 0) {
+			throw new IllegalArgumentException("Odometer must not be negative");
+		}
+	}
+
 	public LineItem addLineItem(LineItemType type, String description, BigDecimal quantity, long unitPriceCents) {
-		var item = new LineItem(this, type, description, quantity, unitPriceCents, lineItems.size());
+		return addLineItem(type, description, quantity, unitPriceCents, null);
+	}
+
+	public LineItem addLineItem(LineItemType type, String description, BigDecimal quantity, long unitPriceCents,
+			String notes) {
+		var item = new LineItem(this, type, description, quantity, unitPriceCents, notes, lineItems.size());
 		lineItems.add(item);
 		return item;
+	}
+
+	public void updateLineItem(LineItem item, LineItemType type, String description, BigDecimal quantity,
+			long unitPriceCents, String notes) {
+		requireOwned(item);
+		item.update(type, description, quantity, unitPriceCents, notes);
+	}
+
+	public void removeLineItem(LineItem item) {
+		requireOwned(item);
+		lineItems.remove(item);
+		// addLineItem uses lineItems.size() as the next sort order, so gaps would cause
+		// duplicates.
+		for (int i = 0; i < lineItems.size(); i++) {
+			lineItems.get(i).setSortOrder(i);
+		}
+	}
+
+	// Identity comparison on purpose: LineItem does not override equals.
+	private void requireOwned(LineItem item) {
+		Objects.requireNonNull(item, "item");
+		if (lineItems.stream().noneMatch(owned -> owned == item)) {
+			throw new IllegalArgumentException("Line item does not belong to this invoice");
+		}
+	}
+
+	public void updateDetails(Integer odometer, String paymentMethod, String notes) {
+		requireValidOdometer(odometer);
+		this.odometer = odometer;
+		this.paymentMethod = paymentMethod;
+		this.notes = notes;
+	}
+
+	public void correctAmountPaid(long cents) {
+		if (cents < 0) {
+			throw new IllegalArgumentException("Amount paid must not be negative");
+		}
+		amountPaidCents = cents;
 	}
 
 	public void recordPayment(long cents) {

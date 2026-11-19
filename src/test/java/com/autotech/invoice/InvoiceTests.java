@@ -122,4 +122,228 @@ class InvoiceTests {
 		assertThatThrownBy(() -> invoice.recordPayment(1)).isInstanceOf(ArithmeticException.class);
 	}
 
+	@Test
+	void addLineItemWithNotesStoresNotes() {
+		var item = newInvoice().addLineItem(LineItemType.PART, "Bolt", BigDecimal.ONE, 100, "OEM only");
+
+		assertThat(item.getNotes()).isEqualTo("OEM only");
+	}
+
+	@Test
+	void addLineItemWithoutNotesLeavesNotesNull() {
+		var item = newInvoice().addLineItem(LineItemType.PART, "Bolt", BigDecimal.ONE, 100);
+
+		assertThat(item.getNotes()).isNull();
+	}
+
+	@Test
+	void updateLineItemReplacesAllFieldsAndChangesTotals() {
+		var invoice = newInvoice();
+		var item = invoice.addLineItem(LineItemType.PART, "Bolt", BigDecimal.ONE, 100, "old");
+
+		invoice.updateLineItem(item, LineItemType.LABOR, "Install", new BigDecimal("2.5"), 4000, "new");
+
+		assertThat(item.getType()).isEqualTo(LineItemType.LABOR);
+		assertThat(item.getDescription()).isEqualTo("Install");
+		assertThat(item.getQuantity()).isEqualByComparingTo(new BigDecimal("2.5"));
+		assertThat(item.getUnitPriceCents()).isEqualTo(4000);
+		assertThat(item.getNotes()).isEqualTo("new");
+		assertThat(invoice.totals().partsCents()).isZero();
+		assertThat(invoice.totals().laborCents()).isEqualTo(10000);
+	}
+
+	@Test
+	void updateLineItemWithBlankDescriptionThrowsAndLeavesItemUnchanged() {
+		var invoice = newInvoice();
+		var item = invoice.addLineItem(LineItemType.PART, "Bolt", BigDecimal.ONE, 100, "old");
+
+		assertThatThrownBy(() -> invoice.updateLineItem(item, LineItemType.LABOR, " ", BigDecimal.TEN, 500, "new"))
+			.isInstanceOf(IllegalArgumentException.class);
+
+		assertItemUnchanged(item);
+	}
+
+	@Test
+	void updateLineItemWithZeroQuantityThrowsAndLeavesItemUnchanged() {
+		var invoice = newInvoice();
+		var item = invoice.addLineItem(LineItemType.PART, "Bolt", BigDecimal.ONE, 100, "old");
+
+		assertThatThrownBy(
+				() -> invoice.updateLineItem(item, LineItemType.LABOR, "Install", BigDecimal.ZERO, 500, "new"))
+			.isInstanceOf(IllegalArgumentException.class);
+
+		assertItemUnchanged(item);
+	}
+
+	@Test
+	void updateLineItemWithNegativeUnitPriceThrowsAndLeavesItemUnchanged() {
+		var invoice = newInvoice();
+		var item = invoice.addLineItem(LineItemType.PART, "Bolt", BigDecimal.ONE, 100, "old");
+
+		assertThatThrownBy(() -> invoice.updateLineItem(item, LineItemType.LABOR, "Install", BigDecimal.TEN, -1, "new"))
+			.isInstanceOf(IllegalArgumentException.class);
+
+		assertItemUnchanged(item);
+	}
+
+	@Test
+	void updateLineItemWithNullItemIsRejected() {
+		var invoice = newInvoice();
+
+		assertThatThrownBy(() -> invoice.updateLineItem(null, LineItemType.PART, "Nut", BigDecimal.ONE, 100, null))
+			.isInstanceOf(NullPointerException.class);
+	}
+
+	@Test
+	void removeLineItemWithNullItemIsRejected() {
+		var invoice = newInvoice();
+
+		assertThatThrownBy(() -> invoice.removeLineItem(null)).isInstanceOf(NullPointerException.class);
+	}
+
+	@Test
+	void updateLineItemAfterItWasRemovedIsRejected() {
+		var invoice = newInvoice();
+		var item = invoice.addLineItem(LineItemType.PART, "Bolt", BigDecimal.ONE, 100, "old");
+		invoice.removeLineItem(item);
+
+		assertThatThrownBy(() -> invoice.updateLineItem(item, LineItemType.PART, "Nut", BigDecimal.ONE, 100, null))
+			.isInstanceOf(IllegalArgumentException.class)
+			.hasMessage("Line item does not belong to this invoice");
+		assertItemUnchanged(item);
+	}
+
+	@Test
+	void removingTheOnlyLineItemLeavesEmptyListAndZeroTotal() {
+		var invoice = newInvoice();
+		var only = invoice.addLineItem(LineItemType.PART, "Bolt", BigDecimal.ONE, 100);
+
+		invoice.removeLineItem(only);
+
+		assertThat(invoice.getLineItems()).isEmpty();
+		assertThat(invoice.totals().totalCents()).isZero();
+	}
+
+	private static void assertItemUnchanged(LineItem item) {
+		assertThat(item.getType()).isEqualTo(LineItemType.PART);
+		assertThat(item.getDescription()).isEqualTo("Bolt");
+		assertThat(item.getQuantity()).isEqualByComparingTo(BigDecimal.ONE);
+		assertThat(item.getUnitPriceCents()).isEqualTo(100);
+		assertThat(item.getNotes()).isEqualTo("old");
+	}
+
+	@Test
+	void updateLineItemFromAnotherInvoiceIsRejected() {
+		var other = newInvoice().addLineItem(LineItemType.PART, "Bolt", BigDecimal.ONE, 100);
+		var invoice = newInvoice();
+
+		assertThatThrownBy(() -> invoice.updateLineItem(other, LineItemType.PART, "Nut", BigDecimal.ONE, 100, null))
+			.isInstanceOf(IllegalArgumentException.class)
+			.hasMessage("Line item does not belong to this invoice");
+		assertThat(other.getDescription()).isEqualTo("Bolt");
+	}
+
+	@Test
+	void removeLineItemRemovesItAndRenumbersSortOrder() {
+		var invoice = newInvoice();
+		invoice.addLineItem(LineItemType.PART, "First", BigDecimal.ONE, 100);
+		var middle = invoice.addLineItem(LineItemType.PART, "Second", BigDecimal.ONE, 200);
+		invoice.addLineItem(LineItemType.PART, "Third", BigDecimal.ONE, 300);
+
+		invoice.removeLineItem(middle);
+
+		assertThat(invoice.getLineItems()).extracting(LineItem::getDescription).containsExactly("First", "Third");
+		assertThat(invoice.getLineItems()).extracting(LineItem::getSortOrder).containsExactly(0, 1);
+		assertThat(invoice.totals().totalCents()).isEqualTo(400);
+	}
+
+	@Test
+	void lineItemAddedAfterRemovalGetsNextSortOrderWithoutDuplicates() {
+		var invoice = newInvoice();
+		var first = invoice.addLineItem(LineItemType.PART, "First", BigDecimal.ONE, 100);
+		invoice.addLineItem(LineItemType.PART, "Second", BigDecimal.ONE, 200);
+
+		invoice.removeLineItem(first);
+		invoice.addLineItem(LineItemType.PART, "Third", BigDecimal.ONE, 300);
+
+		assertThat(invoice.getLineItems()).extracting(LineItem::getSortOrder).containsExactly(0, 1);
+	}
+
+	@Test
+	void removeLineItemFromAnotherInvoiceIsRejected() {
+		var other = newInvoice().addLineItem(LineItemType.PART, "Bolt", BigDecimal.ONE, 100);
+		var invoice = newInvoice();
+		invoice.addLineItem(LineItemType.PART, "Nut", BigDecimal.ONE, 100);
+
+		assertThatThrownBy(() -> invoice.removeLineItem(other)).isInstanceOf(IllegalArgumentException.class)
+			.hasMessage("Line item does not belong to this invoice");
+		assertThat(invoice.getLineItems()).hasSize(1);
+	}
+
+	@Test
+	void updateDetailsSetsOdometerPaymentMethodAndNotes() {
+		var invoice = newInvoice();
+
+		invoice.updateDetails(54000, "CASH", "Left keys at desk");
+
+		assertThat(invoice.getOdometer()).isEqualTo(54000);
+		assertThat(invoice.getPaymentMethod()).isEqualTo("CASH");
+		assertThat(invoice.getNotes()).isEqualTo("Left keys at desk");
+	}
+
+	@Test
+	void updateDetailsWithNegativeOdometerThrowsAndKeepsPreviousValues() {
+		var invoice = new Invoice(customer("Jordan Example"), null, DATE, 1000, "CASH", "before");
+
+		assertThatThrownBy(() -> invoice.updateDetails(-1, "CARD", "after"))
+			.isInstanceOf(IllegalArgumentException.class);
+
+		assertThat(invoice.getOdometer()).isEqualTo(1000);
+		assertThat(invoice.getPaymentMethod()).isEqualTo("CASH");
+		assertThat(invoice.getNotes()).isEqualTo("before");
+	}
+
+	@Test
+	void updateDetailsWithNullsClearsValues() {
+		var invoice = new Invoice(customer("Jordan Example"), null, DATE, 1000, "CASH", "before");
+
+		invoice.updateDetails(null, null, null);
+
+		assertThat(invoice.getOdometer()).isNull();
+		assertThat(invoice.getPaymentMethod()).isNull();
+		assertThat(invoice.getNotes()).isNull();
+	}
+
+	@Test
+	void correctAmountPaidOverwritesPreviousPayments() {
+		var invoice = newInvoice();
+		invoice.addLineItem(LineItemType.PART, "Bumper", BigDecimal.ONE, 1000);
+		invoice.recordPayment(1000);
+
+		invoice.correctAmountPaid(400);
+
+		assertThat(invoice.getAmountPaidCents()).isEqualTo(400);
+		assertThat(invoice.totals().balanceCents()).isEqualTo(600);
+	}
+
+	@Test
+	void correctAmountPaidAllowsZero() {
+		var invoice = newInvoice();
+		invoice.recordPayment(1000);
+
+		invoice.correctAmountPaid(0);
+
+		assertThat(invoice.getAmountPaidCents()).isZero();
+	}
+
+	@Test
+	void correctAmountPaidRejectsNegative() {
+		var invoice = newInvoice();
+		invoice.recordPayment(1000);
+
+		assertThatThrownBy(() -> invoice.correctAmountPaid(-1)).isInstanceOf(IllegalArgumentException.class)
+			.hasMessage("Amount paid must not be negative");
+		assertThat(invoice.getAmountPaidCents()).isEqualTo(1000);
+	}
+
 }

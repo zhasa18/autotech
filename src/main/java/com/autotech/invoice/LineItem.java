@@ -66,9 +66,34 @@ public class LineItem {
 
 	// Package-private so line items can only be created through Invoice.addLineItem.
 	LineItem(Invoice invoice, LineItemType type, String description, BigDecimal quantity, long unitPriceCents,
-			int sortOrder) {
+			String notes, int sortOrder) {
 		this.invoice = Objects.requireNonNull(invoice, "invoice");
-		this.type = Objects.requireNonNull(type, "type");
+		validate(type, description, quantity, unitPriceCents);
+		this.type = type;
+		this.description = description;
+		this.quantity = quantity;
+		this.unitPriceCents = unitPriceCents;
+		this.notes = notes;
+		this.sortOrder = sortOrder;
+	}
+
+	// Validates everything before assigning, so a failed update leaves the item
+	// unchanged.
+	void update(LineItemType type, String description, BigDecimal quantity, long unitPriceCents, String notes) {
+		validate(type, description, quantity, unitPriceCents);
+		this.type = type;
+		this.description = description;
+		this.quantity = quantity;
+		this.unitPriceCents = unitPriceCents;
+		this.notes = notes;
+	}
+
+	void setSortOrder(int sortOrder) {
+		this.sortOrder = sortOrder;
+	}
+
+	private static void validate(LineItemType type, String description, BigDecimal quantity, long unitPriceCents) {
+		Objects.requireNonNull(type, "type");
 		if (description == null || description.isBlank()) {
 			throw new IllegalArgumentException("Line item description must not be blank");
 		}
@@ -87,10 +112,6 @@ public class LineItem {
 		if (unitPriceCents < 0) {
 			throw new IllegalArgumentException("Unit price must not be negative");
 		}
-		this.description = description;
-		this.quantity = quantity;
-		this.unitPriceCents = unitPriceCents;
-		this.sortOrder = sortOrder;
 	}
 
 	public long lineTotalCents() {

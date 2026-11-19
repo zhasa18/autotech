@@ -34,3 +34,6 @@ build/
 
 ### App scripts ###
 .run/
+
+### Local reference files ###
+paper-invoice*.png
