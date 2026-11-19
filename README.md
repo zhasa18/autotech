@@ -23,6 +23,8 @@ This starts Postgres through Docker Compose and runs the app on http://localhost
 
 To run it in the background instead, use `./start.sh`. It waits until the app is ready, then prints the URL and login password; logs go to `.run/app.log`. `./stop.sh` stops the app and Postgres, and keeps the database data.
 
+`./test.sh` runs all tests, `./test.sh MoneyTests` runs one class, and `./test.sh --ci` runs the format check, lint and tests like CI does. Docker must be running, because the database tests start Postgres in a container.
+
 Database settings can be overridden with `DB_URL`, `DB_USERNAME` and `DB_PASSWORD`. The defaults are for local development only.
 
 ## Test
