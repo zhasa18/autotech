@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title th:text="'Invoice #' + ${invoice.invoiceNumber()} + ' - Autotech'">Invoice - Autotech</title>
+	<link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased">
+<main class="mx-auto max-w-5xl space-y-6 px-4 py-8">
+	<div class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+		<div class="flex flex-wrap items-baseline justify-between gap-2">
+			<h1 class="text-3xl font-semibold tracking-tight">Invoice #<span th:text="${invoice.invoiceNumber()}">1001</span></h1>
+			<p class="text-sm text-slate-600">Date: <span class="font-medium text-slate-900" th:text="${#temporals.format(invoice.invoiceDate(), 'MMM d, yyyy')}">Jan 1, 2026</span></p>
+		</div>
+
+		<div class="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
+			<section>
+				<h2 class="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-600">Customer</h2>
+				<p class="font-medium" th:text="${invoice.customerName()}">Customer name</p>
+				<p class="text-sm text-slate-700" th:if="${invoice.customerPhone() != null}" th:text="${invoice.customerPhone()}">Phone</p>
+				<p class="text-sm text-slate-700" th:if="${invoice.customerEmail() != null}" th:text="${invoice.customerEmail()}">Email</p>
+				<p class="text-sm text-slate-700" th:if="${invoice.customerAddress() != null}" th:text="${invoice.customerAddress()}">Address</p>
+			</section>
+
+			<section th:if="${invoice.vehicleYear() != null or invoice.vehicleMake() != null or invoice.vehicleModel() != null or invoice.vehiclePlate() != null or invoice.vehicleVin() != null}">
+				<h2 class="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-600">Vehicle</h2>
+				<p class="font-medium">
+					<span th:if="${invoice.vehicleYear() != null}" th:text="${invoice.vehicleYear()}">2015</span>
+					<span th:if="${invoice.vehicleMake() != null}" th:text="${invoice.vehicleMake()}">Honda</span>
+					<span th:if="${invoice.vehicleModel() != null}" th:text="${invoice.vehicleModel()}">Accord</span>
+				</p>
+				<p class="text-sm text-slate-700" th:if="${invoice.vehiclePlate() != null}">Plate: <span th:text="${invoice.vehiclePlate()}">ABC123</span></p>
+				<p class="text-sm text-slate-700" th:if="${invoice.vehicleVin() != null}">VIN: <span th:text="${invoice.vehicleVin()}">VIN</span></p>
+				<p class="text-sm text-slate-700" th:if="${invoice.odometer() != null}">Odometer: <span class="tabular-nums" th:text="${#numbers.formatInteger(invoice.odometer(), 1, 'COMMA')}">0</span> miles</p>
+			</section>
+		</div>
+	</div>
+
+	<section class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+		<h2 class="mb-3 text-base font-semibold">Line items</h2>
+		<div class="overflow-x-auto">
+			<table class="w-full border-collapse text-left text-sm">
+				<thead>
+					<tr class="border-b border-slate-200 text-xs font-semibold uppercase tracking-wide text-slate-600">
+						<th scope="col" class="px-2 py-2">Type</th>
+						<th scope="col" class="px-2 py-2">Description</th>
+						<th scope="col" class="px-2 py-2 text-right">Qty / hours</th>
+						<th scope="col" class="px-2 py-2 text-right">Unit price</th>
+						<th scope="col" class="px-2 py-2 text-right">Total</th>
+					</tr>
+				</thead>
+				<tbody class="divide-y divide-slate-100">
+					<tr th:each="line : ${invoice.lineItems()}" class="align-top">
+						<td class="px-2 py-2" th:text="${line.typeLabel()}">Part</td>
+						<td class="px-2 py-2">
+							<span th:text="${line.description()}">Description</span>
+							<small class="block text-xs text-slate-600" th:if="${line.notes() != null}" th:text="${line.notes()}">Notes</small>
+						</td>
+						<td class="px-2 py-2 text-right tabular-nums" th:text="${line.quantity()}">1</td>
+						<td class="px-2 py-2 text-right tabular-nums" th:text="${@money.format(line.unitPriceCents())}">$0.00</td>
+						<td class="px-2 py-2 text-right tabular-nums" th:text="${@money.format(line.lineTotalCents())}">$0.00</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+
+		<div class="mt-6 flex justify-end">
+			<div class="w-full max-w-xs rounded-md border border-slate-200 bg-slate-50 p-4">
+				<h2 class="sr-only">Totals</h2>
+				<dl class="grid grid-cols-2 gap-y-2 text-sm">
+					<dt class="text-slate-700">Parts</dt>
+					<dd class="text-right tabular-nums" th:text="${@money.format(invoice.totals().partsCents())}">$0.00</dd>
+					<dt class="text-slate-700">Labor</dt>
+					<dd class="text-right tabular-nums" th:text="${@money.format(invoice.totals().laborCents())}">$0.00</dd>
+					<dt class="border-t border-slate-200 pt-2 font-semibold">Total</dt>
+					<dd class="border-t border-slate-200 pt-2 text-right font-semibold tabular-nums" th:text="${@money.format(invoice.totals().totalCents())}">$0.00</dd>
+					<dt class="text-slate-700">
+						Paid
+						<span th:if="${invoice.paymentMethodLabel() != null}" th:text="'(' + ${invoice.paymentMethodLabel()} + ')'">(Cash)</span>
+					</dt>
+					<dd class="text-right tabular-nums" th:text="${@money.format(invoice.totals().amountPaidCents())}">$0.00</dd>
+					<dt class="border-t border-slate-200 pt-2 text-base font-semibold">Balance due</dt>
+					<dd class="border-t border-slate-200 pt-2 text-right text-base font-semibold tabular-nums" th:text="${@money.format(invoice.totals().balanceCents())}">$0.00</dd>
+				</dl>
+			</div>
+		</div>
+	</section>
+
+	<section class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm" th:if="${invoice.notes() != null}">
+		<h2 class="mb-2 text-base font-semibold">Notes</h2>
+		<p class="whitespace-pre-line text-sm text-slate-700" th:text="${invoice.notes()}">Notes</p>
+	</section>
+
+	<p><a th:href="@{/invoices/new}" class="inline-block rounded-md bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">New invoice</a></p>
+</main>
+</body>
+</html>

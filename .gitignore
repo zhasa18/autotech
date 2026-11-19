@@ -37,3 +37,6 @@ build/
 
 ### Local reference files ###
 paper-invoice*.png
+
+### Frontend ###
+node_modules/

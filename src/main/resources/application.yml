@@ -14,6 +14,9 @@ spring:
     hibernate:
       ddl-auto: validate
 
+autotech:
+  time-zone: America/Chicago
+
 server:
   shutdown: graceful
 

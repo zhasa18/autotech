@@ -284,28 +284,28 @@ class InvoiceTests {
 	void updateDetailsSetsOdometerPaymentMethodAndNotes() {
 		var invoice = newInvoice();
 
-		invoice.updateDetails(54000, "CASH", "Left keys at desk");
+		invoice.updateDetails(54000, PaymentMethod.CASH, "Left keys at desk");
 
 		assertThat(invoice.getOdometer()).isEqualTo(54000);
-		assertThat(invoice.getPaymentMethod()).isEqualTo("CASH");
+		assertThat(invoice.getPaymentMethod()).isEqualTo(PaymentMethod.CASH);
 		assertThat(invoice.getNotes()).isEqualTo("Left keys at desk");
 	}
 
 	@Test
 	void updateDetailsWithNegativeOdometerThrowsAndKeepsPreviousValues() {
-		var invoice = new Invoice(customer("Jordan Example"), null, DATE, 1000, "CASH", "before");
+		var invoice = new Invoice(customer("Jordan Example"), null, DATE, 1000, PaymentMethod.CASH, "before");
 
-		assertThatThrownBy(() -> invoice.updateDetails(-1, "CARD", "after"))
+		assertThatThrownBy(() -> invoice.updateDetails(-1, PaymentMethod.CARD, "after"))
 			.isInstanceOf(IllegalArgumentException.class);
 
 		assertThat(invoice.getOdometer()).isEqualTo(1000);
-		assertThat(invoice.getPaymentMethod()).isEqualTo("CASH");
+		assertThat(invoice.getPaymentMethod()).isEqualTo(PaymentMethod.CASH);
 		assertThat(invoice.getNotes()).isEqualTo("before");
 	}
 
 	@Test
 	void updateDetailsWithNullsClearsValues() {
-		var invoice = new Invoice(customer("Jordan Example"), null, DATE, 1000, "CASH", "before");
+		var invoice = new Invoice(customer("Jordan Example"), null, DATE, 1000, PaymentMethod.CASH, "before");
 
 		invoice.updateDetails(null, null, null);
 

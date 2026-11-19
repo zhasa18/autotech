@@ -1,0 +1,233 @@
+package com.autotech.invoice;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
+import org.springframework.format.annotation.DateTimeFormat;
+
+/**
+ * Form-backing object for the invoice page. Mutable on purpose: with setter binding a
+ * value that fails type conversion is left null and reported as a field error, so the
+ * page can be redisplayed with everything else the user typed.
+ */
+public class InvoiceForm {
+
+	@NotBlank
+	@Size(max = 200)
+	private String customerName;
+
+	@Size(max = 30)
+	private String customerPhone;
+
+	@Email
+	@Size(max = 254)
+	private String customerEmail;
+
+	@Size(max = 300)
+	private String customerAddress;
+
+	@Min(1900)
+	@Max(2100)
+	private Integer vehicleYear;
+
+	@Size(max = 50)
+	private String vehicleMake;
+
+	@Size(max = 50)
+	private String vehicleModel;
+
+	@Size(max = 15)
+	private String vehiclePlate;
+
+	@Pattern(regexp = "^$|^[A-HJ-NPR-Z0-9]{17}$", flags = Pattern.Flag.CASE_INSENSITIVE,
+			message = "VIN must be 17 letters/digits (no I, O or Q)")
+	private String vehicleVin;
+
+	@NotNull
+	@DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+	private LocalDate invoiceDate;
+
+	@PositiveOrZero
+	private Integer odometer;
+
+	private PaymentMethod paymentMethod;
+
+	@PositiveOrZero
+	@Digits(integer = 7, fraction = 2, message = "Enter an amount up to 9999999.99 with at most 2 decimal places")
+	private BigDecimal amountPaid;
+
+	@Size(max = 1000)
+	private String notes;
+
+	@Valid
+	@NotEmpty(message = "Add at least one line item")
+	private List<LineItemForm> lineItems = new ArrayList<>();
+
+	public InvoiceForm() {
+	}
+
+	public static InvoiceForm blank(LocalDate today) {
+		var form = new InvoiceForm();
+		form.setCustomerName("");
+		form.setCustomerPhone("");
+		form.setCustomerEmail("");
+		form.setCustomerAddress("");
+		form.setVehicleMake("");
+		form.setVehicleModel("");
+		form.setVehiclePlate("");
+		form.setVehicleVin("");
+		form.setInvoiceDate(today);
+		form.setNotes("");
+		form.addLine();
+		return form;
+	}
+
+	public void addLine() {
+		lineItems.add(LineItemForm.blank());
+	}
+
+	public void removeLine(int index) {
+		if (index < 0 || index >= lineItems.size()) {
+			return;
+		}
+		lineItems.remove(index);
+		// Keep one empty row so the user always has somewhere to type.
+		if (lineItems.isEmpty()) {
+			addLine();
+		}
+	}
+
+	public String getCustomerName() {
+		return customerName;
+	}
+
+	public void setCustomerName(String customerName) {
+		this.customerName = customerName;
+	}
+
+	public String getCustomerPhone() {
+		return customerPhone;
+	}
+
+	public void setCustomerPhone(String customerPhone) {
+		this.customerPhone = customerPhone;
+	}
+
+	public String getCustomerEmail() {
+		return customerEmail;
+	}
+
+	public void setCustomerEmail(String customerEmail) {
+		this.customerEmail = customerEmail;
+	}
+
+	public String getCustomerAddress() {
+		return customerAddress;
+	}
+
+	public void setCustomerAddress(String customerAddress) {
+		this.customerAddress = customerAddress;
+	}
+
+	public Integer getVehicleYear() {
+		return vehicleYear;
+	}
+
+	public void setVehicleYear(Integer vehicleYear) {
+		this.vehicleYear = vehicleYear;
+	}
+
+	public String getVehicleMake() {
+		return vehicleMake;
+	}
+
+	public void setVehicleMake(String vehicleMake) {
+		this.vehicleMake = vehicleMake;
+	}
+
+	public String getVehicleModel() {
+		return vehicleModel;
+	}
+
+	public void setVehicleModel(String vehicleModel) {
+		this.vehicleModel = vehicleModel;
+	}
+
+	public String getVehiclePlate() {
+		return vehiclePlate;
+	}
+
+	public void setVehiclePlate(String vehiclePlate) {
+		this.vehiclePlate = vehiclePlate;
+	}
+
+	public String getVehicleVin() {
+		return vehicleVin;
+	}
+
+	public void setVehicleVin(String vehicleVin) {
+		this.vehicleVin = vehicleVin;
+	}
+
+	public LocalDate getInvoiceDate() {
+		return invoiceDate;
+	}
+
+	public void setInvoiceDate(LocalDate invoiceDate) {
+		this.invoiceDate = invoiceDate;
+	}
+
+	public Integer getOdometer() {
+		return odometer;
+	}
+
+	public void setOdometer(Integer odometer) {
+		this.odometer = odometer;
+	}
+
+	public PaymentMethod getPaymentMethod() {
+		return paymentMethod;
+	}
+
+	public void setPaymentMethod(PaymentMethod paymentMethod) {
+		this.paymentMethod = paymentMethod;
+	}
+
+	public BigDecimal getAmountPaid() {
+		return amountPaid;
+	}
+
+	public void setAmountPaid(BigDecimal amountPaid) {
+		this.amountPaid = amountPaid;
+	}
+
+	public String getNotes() {
+		return notes;
+	}
+
+	public void setNotes(String notes) {
+		this.notes = notes;
+	}
+
+	public List<LineItemForm> getLineItems() {
+		return lineItems;
+	}
+
+	public void setLineItems(List<LineItemForm> lineItems) {
+		this.lineItems = lineItems == null ? new ArrayList<>() : new ArrayList<>(lineItems);
+	}
+
+}

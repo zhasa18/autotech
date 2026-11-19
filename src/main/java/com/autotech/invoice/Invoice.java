@@ -13,6 +13,8 @@ import com.autotech.vehicle.Vehicle;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -53,8 +55,9 @@ public class Invoice {
 	@Column(name = "odometer")
 	private Integer odometer;
 
+	@Enumerated(EnumType.STRING)
 	@Column(name = "payment_method", length = 30)
-	private String paymentMethod;
+	private PaymentMethod paymentMethod;
 
 	@Column(name = "amount_paid_cents", nullable = false)
 	private long amountPaidCents;
@@ -77,8 +80,8 @@ public class Invoice {
 	protected Invoice() {
 	}
 
-	public Invoice(Customer customer, Vehicle vehicle, LocalDate invoiceDate, Integer odometer, String paymentMethod,
-			String notes) {
+	public Invoice(Customer customer, Vehicle vehicle, LocalDate invoiceDate, Integer odometer,
+			PaymentMethod paymentMethod, String notes) {
 		this.customer = Objects.requireNonNull(customer, "customer");
 		this.invoiceDate = Objects.requireNonNull(invoiceDate, "invoiceDate");
 		requireValidOdometer(odometer);
@@ -143,7 +146,7 @@ public class Invoice {
 		}
 	}
 
-	public void updateDetails(Integer odometer, String paymentMethod, String notes) {
+	public void updateDetails(Integer odometer, PaymentMethod paymentMethod, String notes) {
 		requireValidOdometer(odometer);
 		this.odometer = odometer;
 		this.paymentMethod = paymentMethod;
@@ -196,7 +199,7 @@ public class Invoice {
 		return odometer;
 	}
 
-	public String getPaymentMethod() {
+	public PaymentMethod getPaymentMethod() {
 		return paymentMethod;
 	}
 

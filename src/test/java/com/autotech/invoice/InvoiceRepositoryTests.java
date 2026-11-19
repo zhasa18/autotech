@@ -54,7 +54,7 @@ class InvoiceRepositoryTests {
 		var customer = saveCustomer();
 		var vehicle = vehicleRepository
 			.save(new Vehicle(customer, 2015, "Honda", "Accord", "ABC123", "1HGCM82633A004352"));
-		var invoice = new Invoice(customer, vehicle, LocalDate.of(2026, 1, 15), 120000, "CASH", null);
+		var invoice = new Invoice(customer, vehicle, LocalDate.of(2026, 1, 15), 120000, PaymentMethod.CASH, null);
 		invoice.addLineItem(LineItemType.PART, "Front bumper cover", new BigDecimal("2"), 4599);
 		invoice.addLineItem(LineItemType.LABOR, "Body work", new BigDecimal("1.5"), 8533);
 		invoice.recordPayment(5000);
@@ -113,7 +113,7 @@ class InvoiceRepositoryTests {
 		var versionBefore = item.getVersion();
 
 		invoice.updateLineItem(item, LineItemType.PART, "Rear bumper cover", new BigDecimal("2.5"), 5000, "new");
-		invoice.updateDetails(54000, "CARD", "Left keys at desk");
+		invoice.updateDetails(54000, PaymentMethod.CARD, "Left keys at desk");
 		invoice.correctAmountPaid(2500);
 		invoiceRepository.save(invoice);
 		entityManager.flush();
@@ -121,7 +121,7 @@ class InvoiceRepositoryTests {
 
 		var reloaded = invoiceRepository.findById(id).orElseThrow();
 		assertThat(reloaded.getOdometer()).isEqualTo(54000);
-		assertThat(reloaded.getPaymentMethod()).isEqualTo("CARD");
+		assertThat(reloaded.getPaymentMethod()).isEqualTo(PaymentMethod.CARD);
 		assertThat(reloaded.getNotes()).isEqualTo("Left keys at desk");
 		assertThat(reloaded.getAmountPaidCents()).isEqualTo(2500);
 		assertThat(reloaded.getLineItems()).hasSize(1);

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>New invoice - Autotech</title>
+	<link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased">
+<main class="mx-auto max-w-5xl px-4 py-8">
+	<h1 class="mb-6 text-2xl font-semibold tracking-tight">New invoice</h1>
+
+	<form th:action="@{/invoices}" th:object="${invoiceForm}" method="post" novalidate class="space-y-6">
+		<!-- First submit button in the DOM is what Enter triggers; it must be Save, not a Remove button. -->
+		<button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">Save invoice</button>
+
+		<div role="alert" class="rounded border border-red-300 bg-red-50 p-4 text-sm text-red-800" th:if="${#fields.hasAnyErrors()}">Please fix the highlighted fields.</div>
+
+		<fieldset class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+			<legend class="px-2 text-base font-semibold text-slate-900">Customer</legend>
+			<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+				<div>
+					<label for="customerName" class="mb-1 block text-sm font-medium text-slate-700">Name</label>
+					<input type="text" th:field="*{customerName}" th:aria-invalid="${#fields.hasErrors('customerName')} ? 'true'" th:aria-describedby="${#fields.hasErrors('customerName')} ? 'customerName-error'" th:classappend="${#fields.hasErrors('customerName')} ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-blue-600 focus:ring-blue-600'" class="block w-full rounded-md border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2" maxlength="200" required>
+					<p id="customerName-error" class="mt-1 text-sm text-red-600" th:if="${#fields.hasErrors('customerName')}" th:errors="*{customerName}">error</p>
+				</div>
+				<div>
+					<label for="customerPhone" class="mb-1 block text-sm font-medium text-slate-700">Phone</label>
+					<input type="text" th:field="*{customerPhone}" th:aria-invalid="${#fields.hasErrors('customerPhone')} ? 'true'" th:aria-describedby="${#fields.hasErrors('customerPhone')} ? 'customerPhone-error'" th:classappend="${#fields.hasErrors('customerPhone')} ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-blue-600 focus:ring-blue-600'" class="block w-full rounded-md border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2" maxlength="30">
+					<p id="customerPhone-error" class="mt-1 text-sm text-red-600" th:if="${#fields.hasErrors('customerPhone')}" th:errors="*{customerPhone}">error</p>
+				</div>
+				<div>
+					<label for="customerEmail" class="mb-1 block text-sm font-medium text-slate-700">Email</label>
+					<input type="text" th:field="*{customerEmail}" th:aria-invalid="${#fields.hasErrors('customerEmail')} ? 'true'" th:aria-describedby="${#fields.hasErrors('customerEmail')} ? 'customerEmail-error'" th:classappend="${#fields.hasErrors('customerEmail')} ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-blue-600 focus:ring-blue-600'" class="block w-full rounded-md border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2" maxlength="254">
+					<p id="customerEmail-error" class="mt-1 text-sm text-red-600" th:if="${#fields.hasErrors('customerEmail')}" th:errors="*{customerEmail}">error</p>
+				</div>
+				<div>
+					<label for="customerAddress" class="mb-1 block text-sm font-medium text-slate-700">Address</label>
+					<input type="text" th:field="*{customerAddress}" th:aria-invalid="${#fields.hasErrors('customerAddress')} ? 'true'" th:aria-describedby="${#fields.hasErrors('customerAddress')} ? 'customerAddress-error'" th:classappend="${#fields.hasErrors('customerAddress')} ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-blue-600 focus:ring-blue-600'" class="block w-full rounded-md border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2" maxlength="300">
+					<p id="customerAddress-error" class="mt-1 text-sm text-red-600" th:if="${#fields.hasErrors('customerAddress')}" th:errors="*{customerAddress}">error</p>
+				</div>
+			</div>
+		</fieldset>
+
+		<fieldset class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+			<legend class="px-2 text-base font-semibold text-slate-900">Vehicle</legend>
+			<div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+				<div>
+					<label for="vehicleYear" class="mb-1 block text-sm font-medium text-slate-700">Year</label>
+					<input type="text" inputmode="numeric" th:field="*{vehicleYear}" th:aria-invalid="${#fields.hasErrors('vehicleYear')} ? 'true'" th:aria-describedby="${#fields.hasErrors('vehicleYear')} ? 'vehicleYear-error'" th:classappend="${#fields.hasErrors('vehicleYear')} ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-blue-600 focus:ring-blue-600'" class="block w-full rounded-md border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2" maxlength="4">
+					<p id="vehicleYear-error" class="mt-1 text-sm text-red-600" th:if="${#fields.hasErrors('vehicleYear')}" th:errors="*{vehicleYear}">error</p>
+				</div>
+				<div>
+					<label for="vehicleMake" class="mb-1 block text-sm font-medium text-slate-700">Make</label>
+					<input type="text" th:field="*{vehicleMake}" th:aria-invalid="${#fields.hasErrors('vehicleMake')} ? 'true'" th:aria-describedby="${#fields.hasErrors('vehicleMake')} ? 'vehicleMake-error'" th:classappend="${#fields.hasErrors('vehicleMake')} ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-blue-600 focus:ring-blue-600'" class="block w-full rounded-md border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2" maxlength="50">
+					<p id="vehicleMake-error" class="mt-1 text-sm text-red-600" th:if="${#fields.hasErrors('vehicleMake')}" th:errors="*{vehicleMake}">error</p>
+				</div>
+				<div>
+					<label for="vehicleModel" class="mb-1 block text-sm font-medium text-slate-700">Model</label>
+					<input type="text" th:field="*{vehicleModel}" th:aria-invalid="${#fields.hasErrors('vehicleModel')} ? 'true'" th:aria-describedby="${#fields.hasErrors('vehicleModel')} ? 'vehicleModel-error'" th:classappend="${#fields.hasErrors('vehicleModel')} ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-blue-600 focus:ring-blue-600'" class="block w-full rounded-md border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2" maxlength="50">
+					<p id="vehicleModel-error" class="mt-1 text-sm text-red-600" th:if="${#fields.hasErrors('vehicleModel')}" th:errors="*{vehicleModel}">error</p>
+				</div>
+				<div>
+					<label for="vehiclePlate" class="mb-1 block text-sm font-medium text-slate-700">License plate</label>
+					<input type="text" th:field="*{vehiclePlate}" th:aria-invalid="${#fields.hasErrors('vehiclePlate')} ? 'true'" th:aria-describedby="${#fields.hasErrors('vehiclePlate')} ? 'vehiclePlate-error'" th:classappend="${#fields.hasErrors('vehiclePlate')} ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-blue-600 focus:ring-blue-600'" class="block w-full rounded-md border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2" maxlength="15">
+					<p id="vehiclePlate-error" class="mt-1 text-sm text-red-600" th:if="${#fields.hasErrors('vehiclePlate')}" th:errors="*{vehiclePlate}">error</p>
+				</div>
+				<div class="md:col-span-2">
+					<label for="vehicleVin" class="mb-1 block text-sm font-medium text-slate-700">VIN</label>
+					<input type="text" th:field="*{vehicleVin}" th:aria-invalid="${#fields.hasErrors('vehicleVin')} ? 'true'" th:aria-describedby="${#fields.hasErrors('vehicleVin')} ? 'vehicleVin-error'" th:classappend="${#fields.hasErrors('vehicleVin')} ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-blue-600 focus:ring-blue-600'" class="block w-full rounded-md border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2" maxlength="17">
+					<p id="vehicleVin-error" class="mt-1 text-sm text-red-600" th:if="${#fields.hasErrors('vehicleVin')}" th:errors="*{vehicleVin}">error</p>
+				</div>
+			</div>
+		</fieldset>
+
+		<fieldset class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+			<legend class="px-2 text-base font-semibold text-slate-900">Invoice details</legend>
+			<div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+				<div>
+					<label for="invoiceDate" class="mb-1 block text-sm font-medium text-slate-700">Date</label>
+					<input type="date" th:field="*{invoiceDate}" th:aria-invalid="${#fields.hasErrors('invoiceDate')} ? 'true'" th:aria-describedby="${#fields.hasErrors('invoiceDate')} ? 'invoiceDate-error'" th:classappend="${#fields.hasErrors('invoiceDate')} ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-blue-600 focus:ring-blue-600'" class="block w-full rounded-md border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2" required>
+					<p id="invoiceDate-error" class="mt-1 text-sm text-red-600" th:if="${#fields.hasErrors('invoiceDate')}" th:errors="*{invoiceDate}">error</p>
+				</div>
+				<div>
+					<label for="odometer" class="mb-1 block text-sm font-medium text-slate-700">Odometer (miles)</label>
+					<input type="text" inputmode="numeric" th:field="*{odometer}" th:aria-invalid="${#fields.hasErrors('odometer')} ? 'true'" th:aria-describedby="${#fields.hasErrors('odometer')} ? 'odometer-error'" th:classappend="${#fields.hasErrors('odometer')} ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-blue-600 focus:ring-blue-600'" class="block w-full rounded-md border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2">
+					<p id="odometer-error" class="mt-1 text-sm text-red-600" th:if="${#fields.hasErrors('odometer')}" th:errors="*{odometer}">error</p>
+				</div>
+				<div>
+					<label for="paymentMethod" class="mb-1 block text-sm font-medium text-slate-700">Payment method</label>
+					<select th:field="*{paymentMethod}" th:aria-invalid="${#fields.hasErrors('paymentMethod')} ? 'true'" th:aria-describedby="${#fields.hasErrors('paymentMethod')} ? 'paymentMethod-error'" th:classappend="${#fields.hasErrors('paymentMethod')} ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-blue-600 focus:ring-blue-600'" class="block w-full rounded-md border bg-white px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2">
+						<option value="">Not paid yet</option>
+						<option th:each="method : ${paymentMethods}" th:value="${method}" th:text="${method.label}">Cash</option>
+					</select>
+					<p id="paymentMethod-error" class="mt-1 text-sm text-red-600" th:if="${#fields.hasErrors('paymentMethod')}" th:errors="*{paymentMethod}">error</p>
+				</div>
+			</div>
+		</fieldset>
+
+		<fieldset class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+			<legend class="px-2 text-base font-semibold text-slate-900">Line items</legend>
+			<p id="lineItems-error" class="mb-3 text-sm text-red-600" th:if="${#fields.hasErrors('lineItems')}" th:errors="*{lineItems}">error</p>
+			<div class="overflow-x-auto">
+				<table class="w-full min-w-[48rem] border-collapse text-left">
+					<thead>
+						<tr class="border-b border-slate-200 text-xs font-semibold uppercase tracking-wide text-slate-600">
+							<th scope="col" class="w-28 px-2 py-2">Type</th>
+							<th scope="col" class="px-2 py-2">Description</th>
+							<th scope="col" class="w-28 px-2 py-2 text-right">Qty / hours</th>
+							<th scope="col" class="w-32 px-2 py-2 text-right">Unit price ($)</th>
+							<th scope="col" class="px-2 py-2">Notes</th>
+							<th scope="col" class="w-20 px-2 py-2"><span class="sr-only">Actions</span></th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-slate-100">
+						<tr th:each="line, iter : ${invoiceForm.lineItems}" class="align-top">
+							<td class="px-2 py-2">
+								<select th:field="*{lineItems[__${iter.index}__].type}" th:aria-label="'Type, line ' + ${iter.count}" th:aria-invalid="${#fields.hasErrors('lineItems[__${iter.index}__].type')} ? 'true'" th:aria-describedby="${#fields.hasErrors('lineItems[__${iter.index}__].type')} ? ('lineItems' + ${iter.index} + '.type-error')" th:classappend="${#fields.hasErrors('lineItems[__${iter.index}__].type')} ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-blue-600 focus:ring-blue-600'" class="block w-full rounded-md border bg-white px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2" required>
+									<option th:each="type : ${lineItemTypes}" th:value="${type}" th:text="${type.label}">Part</option>
+								</select>
+								<p th:id="'lineItems' + ${iter.index} + '.type-error'" class="mt-1 text-sm text-red-600" th:if="${#fields.hasErrors('lineItems[__${iter.index}__].type')}" th:errors="*{lineItems[__${iter.index}__].type}">error</p>
+							</td>
+							<td class="px-2 py-2">
+								<input type="text" th:field="*{lineItems[__${iter.index}__].description}" th:aria-label="'Description, line ' + ${iter.count}" th:aria-invalid="${#fields.hasErrors('lineItems[__${iter.index}__].description')} ? 'true'" th:aria-describedby="${#fields.hasErrors('lineItems[__${iter.index}__].description')} ? ('lineItems' + ${iter.index} + '.description-error')" th:classappend="${#fields.hasErrors('lineItems[__${iter.index}__].description')} ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-blue-600 focus:ring-blue-600'" class="block w-full rounded-md border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2" maxlength="300" required>
+								<p th:id="'lineItems' + ${iter.index} + '.description-error'" class="mt-1 text-sm text-red-600" th:if="${#fields.hasErrors('lineItems[__${iter.index}__].description')}" th:errors="*{lineItems[__${iter.index}__].description}">error</p>
+							</td>
+							<td class="px-2 py-2">
+								<input type="text" inputmode="decimal" placeholder="1" th:field="*{lineItems[__${iter.index}__].quantity}" th:aria-label="'Quantity, line ' + ${iter.count}" th:aria-invalid="${#fields.hasErrors('lineItems[__${iter.index}__].quantity')} ? 'true'" th:aria-describedby="${#fields.hasErrors('lineItems[__${iter.index}__].quantity')} ? ('lineItems' + ${iter.index} + '.quantity-error')" th:classappend="${#fields.hasErrors('lineItems[__${iter.index}__].quantity')} ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-blue-600 focus:ring-blue-600'" class="block w-full rounded-md border px-3 py-2 text-right text-sm tabular-nums shadow-sm focus:outline-none focus:ring-2" required>
+								<p th:id="'lineItems' + ${iter.index} + '.quantity-error'" class="mt-1 text-sm text-red-600" th:if="${#fields.hasErrors('lineItems[__${iter.index}__].quantity')}" th:errors="*{lineItems[__${iter.index}__].quantity}">error</p>
+							</td>
+							<td class="px-2 py-2">
+								<input type="text" inputmode="decimal" placeholder="0.00" th:field="*{lineItems[__${iter.index}__].unitPrice}" th:aria-label="'Unit price in dollars, line ' + ${iter.count}" th:aria-invalid="${#fields.hasErrors('lineItems[__${iter.index}__].unitPrice')} ? 'true'" th:aria-describedby="${#fields.hasErrors('lineItems[__${iter.index}__].unitPrice')} ? ('lineItems' + ${iter.index} + '.unitPrice-error')" th:classappend="${#fields.hasErrors('lineItems[__${iter.index}__].unitPrice')} ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-blue-600 focus:ring-blue-600'" class="block w-full rounded-md border px-3 py-2 text-right text-sm tabular-nums shadow-sm focus:outline-none focus:ring-2" required>
+								<p th:id="'lineItems' + ${iter.index} + '.unitPrice-error'" class="mt-1 text-sm text-red-600" th:if="${#fields.hasErrors('lineItems[__${iter.index}__].unitPrice')}" th:errors="*{lineItems[__${iter.index}__].unitPrice}">error</p>
+							</td>
+							<td class="px-2 py-2">
+								<input type="text" th:field="*{lineItems[__${iter.index}__].notes}" th:aria-label="'Notes, line ' + ${iter.count}" th:aria-invalid="${#fields.hasErrors('lineItems[__${iter.index}__].notes')} ? 'true'" th:aria-describedby="${#fields.hasErrors('lineItems[__${iter.index}__].notes')} ? ('lineItems' + ${iter.index} + '.notes-error')" th:classappend="${#fields.hasErrors('lineItems[__${iter.index}__].notes')} ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-blue-600 focus:ring-blue-600'" class="block w-full rounded-md border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2" maxlength="1000">
+								<p th:id="'lineItems' + ${iter.index} + '.notes-error'" class="mt-1 text-sm text-red-600" th:if="${#fields.hasErrors('lineItems[__${iter.index}__].notes')}" th:errors="*{lineItems[__${iter.index}__].notes}">error</p>
+							</td>
+							<td class="px-2 py-2">
+								<button type="submit" name="removeLine" th:value="${iter.index}" th:aria-label="'Remove line ' + ${iter.count}" formnovalidate class="rounded-md px-2 py-2 text-sm font-medium text-red-700 hover:bg-red-50 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600">Remove</button>
+							</td>
+						</tr>
+					</tbody>
+				</table>
+			</div>
+			<button type="submit" name="addLine" value="true" formnovalidate class="mt-4 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">Add line</button>
+		</fieldset>
+
+		<fieldset class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+			<legend class="px-2 text-base font-semibold text-slate-900">Payment and notes</legend>
+			<div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+				<div>
+					<label for="amountPaid" class="mb-1 block text-sm font-medium text-slate-700">Amount paid ($)</label>
+					<input type="text" inputmode="decimal" placeholder="0.00" th:field="*{amountPaid}" th:aria-invalid="${#fields.hasErrors('amountPaid')} ? 'true'" th:aria-describedby="${#fields.hasErrors('amountPaid')} ? 'amountPaid-error'" th:classappend="${#fields.hasErrors('amountPaid')} ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-blue-600 focus:ring-blue-600'" class="block w-full rounded-md border px-3 py-2 text-right text-sm tabular-nums shadow-sm focus:outline-none focus:ring-2">
+					<p id="amountPaid-error" class="mt-1 text-sm text-red-600" th:if="${#fields.hasErrors('amountPaid')}" th:errors="*{amountPaid}">error</p>
+				</div>
+				<div class="md:col-span-3">
+					<label for="notes" class="mb-1 block text-sm font-medium text-slate-700">Notes</label>
+					<textarea th:field="*{notes}" th:aria-invalid="${#fields.hasErrors('notes')} ? 'true'" th:aria-describedby="${#fields.hasErrors('notes')} ? 'notes-error'" th:classappend="${#fields.hasErrors('notes')} ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-blue-600 focus:ring-blue-600'" class="block w-full rounded-md border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2" rows="3" maxlength="1000"></textarea>
+					<p id="notes-error" class="mt-1 text-sm text-red-600" th:if="${#fields.hasErrors('notes')}" th:errors="*{notes}">error</p>
+				</div>
+			</div>
+		</fieldset>
+
+		<div class="flex justify-end">
+			<button type="submit" class="rounded-md bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">Save invoice</button>
+		</div>
+	</form>
+</main>
+</body>
+</html>

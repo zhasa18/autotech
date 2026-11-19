@@ -1,0 +1,4 @@
+@import "tailwindcss";
+
+/* Thymeleaf templates live outside this folder, so point Tailwind's class scanner at them. */
+@source "../resources/templates";
