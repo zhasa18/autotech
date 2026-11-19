@@ -1,13 +1,21 @@
 package com.autotech.invoice;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.autotech.common.Money;
 import com.autotech.customer.Customer;
 import com.autotech.customer.CustomerRepository;
 import com.autotech.vehicle.Vehicle;
 import com.autotech.vehicle.VehicleRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,18 +41,58 @@ public class InvoiceService {
 			.save(new Customer(form.getCustomerName().trim(), blankToNull(form.getCustomerPhone()),
 					blankToNull(form.getCustomerEmail()), blankToNull(form.getCustomerAddress())));
 
-		var vehicle = createVehicle(customer, form);
+		var vehicleFields = VehicleFields.from(form);
+		var vehicle = vehicleFields.isEmpty() ? null : vehicleRepository.save(vehicleFields.newVehicle(customer));
 
 		var invoice = new Invoice(customer, vehicle, form.getInvoiceDate(), form.getOdometer(), form.getPaymentMethod(),
 				blankToNull(form.getNotes()));
 		for (var line : form.getLineItems()) {
-			invoice.addLineItem(line.getType(), line.getDescription().trim(), line.getQuantity(),
-					Money.toCents(line.getUnitPrice()), blankToNull(line.getNotes()));
+			addLine(invoice, line);
 		}
-		if (form.getAmountPaid() != null) {
-			invoice.correctAmountPaid(Money.toCents(form.getAmountPaid()));
-		}
+		invoice.correctAmountPaid(amountPaidCents(form));
 		return invoiceRepository.save(invoice).getId();
+	}
+
+	@Transactional
+	public void update(long id, InvoiceForm form) {
+		var invoice = invoiceRepository.findWithDetailsById(id).orElseThrow(() -> new InvoiceNotFoundException(id));
+
+		// create never reuses a customer row, so this edit cannot affect other invoices.
+		invoice.getCustomer()
+			.update(form.getCustomerName().trim(), blankToNull(form.getCustomerPhone()),
+					blankToNull(form.getCustomerEmail()), blankToNull(form.getCustomerAddress()));
+
+		var vehicleFields = VehicleFields.from(form);
+		if (vehicleFields.isEmpty()) {
+			// The old vehicle row is left in place rather than deleted.
+			invoice.changeVehicle(null);
+		}
+		else if (invoice.getVehicle() != null) {
+			vehicleFields.applyTo(invoice.getVehicle());
+		}
+		else {
+			invoice.changeVehicle(vehicleRepository.save(vehicleFields.newVehicle(invoice.getCustomer())));
+		}
+
+		invoice.changeInvoiceDate(form.getInvoiceDate());
+		invoice.updateDetails(form.getOdometer(), form.getPaymentMethod(), blankToNull(form.getNotes()));
+		invoice.correctAmountPaid(amountPaidCents(form));
+		reconcileLines(invoice, form.getLineItems());
+	}
+
+	@Transactional(readOnly = true)
+	public Optional<InvoiceForm> findForm(long id) {
+		return invoiceRepository.findWithDetailsById(id).map(InvoiceService::toForm);
+	}
+
+	@Transactional(readOnly = true)
+	public Optional<String> findFormattedNumber(long id) {
+		return invoiceRepository.findById(id).map(invoice -> InvoiceNumbers.format(invoice.getInvoiceNumber()));
+	}
+
+	@Transactional(readOnly = true)
+	public Page<InvoiceSummary> list(Pageable pageable) {
+		return invoiceRepository.findAll(pageable).map(InvoiceService::toSummary);
 	}
 
 	@Transactional(readOnly = true)
@@ -59,20 +107,30 @@ public class InvoiceService {
 			.map(view -> new InvoicePrintView(view, PrintLayout.paginate(view.lineItems())));
 	}
 
-	private Vehicle createVehicle(Customer customer, InvoiceForm form) {
-		var make = blankToNull(form.getVehicleMake());
-		var model = blankToNull(form.getVehicleModel());
-		var plate = blankToNull(form.getVehiclePlate());
-		var vin = blankToNull(form.getVehicleVin());
-		if (vin != null) {
-			// Locale.ROOT so the Turkish dotless-i rule cannot change the result.
-			vin = vin.toUpperCase(Locale.ROOT);
+	private static void addLine(Invoice invoice, LineItemForm line) {
+		invoice.addLineItem(line.getType(), line.getDescription().trim(), line.getQuantity(),
+				Money.toCents(line.getUnitPrice()), blankToNull(line.getNotes()));
+	}
+
+	private static long amountPaidCents(InvoiceForm form) {
+		return form.getAmountPaid() == null ? 0 : Money.toCents(form.getAmountPaid());
+	}
+
+	// Matches form rows to saved lines by position so unchanged positions keep their ids.
+	private static void reconcileLines(Invoice invoice, List<LineItemForm> formLines) {
+		var existing = new ArrayList<>(invoice.getLineItems());
+		int shared = Math.min(existing.size(), formLines.size());
+		for (int i = 0; i < shared; i++) {
+			var line = formLines.get(i);
+			invoice.updateLineItem(existing.get(i), line.getType(), line.getDescription().trim(), line.getQuantity(),
+					Money.toCents(line.getUnitPrice()), blankToNull(line.getNotes()));
 		}
-		var year = form.getVehicleYear();
-		if (year == null && make == null && model == null && plate == null && vin == null) {
-			return null;
+		for (int i = existing.size() - 1; i >= shared; i--) {
+			invoice.removeLineItem(existing.get(i));
 		}
-		return vehicleRepository.save(new Vehicle(customer, year, make, model, plate, vin));
+		for (int i = shared; i < formLines.size(); i++) {
+			addLine(invoice, formLines.get(i));
+		}
 	}
 
 	private static String blankToNull(String value) {
@@ -83,14 +141,71 @@ public class InvoiceService {
 		return trimmed.isEmpty() ? null : trimmed;
 	}
 
+	private static InvoiceSummary toSummary(Invoice invoice) {
+		var vehicle = invoice.getVehicle();
+		var totals = invoice.totals();
+		return new InvoiceSummary(invoice.getId(), InvoiceNumbers.format(invoice.getInvoiceNumber()),
+				invoice.getInvoiceDate(), invoice.getCustomer().getName(), vehicle == null ? null : describe(vehicle),
+				totals.totalCents(), totals.balanceCents());
+	}
+
+	private static String describe(Vehicle vehicle) {
+		var description = Stream.of(vehicle.getModelYear(), vehicle.getMake(), vehicle.getModel())
+			.filter(Objects::nonNull)
+			.map(Object::toString)
+			.collect(Collectors.joining(" "));
+		return description.isEmpty() ? null : description;
+	}
+
+	private static InvoiceForm toForm(Invoice invoice) {
+		var customer = invoice.getCustomer();
+		var vehicle = invoice.getVehicle();
+		var form = new InvoiceForm();
+		form.setCustomerName(customer.getName());
+		form.setCustomerPhone(customer.getPhone());
+		form.setCustomerEmail(customer.getEmail());
+		form.setCustomerAddress(customer.getAddress());
+		if (vehicle != null) {
+			form.setVehicleYear(vehicle.getModelYear());
+			form.setVehicleMake(vehicle.getMake());
+			form.setVehicleModel(vehicle.getModel());
+			form.setVehiclePlate(vehicle.getPlate());
+			form.setVehicleVin(vehicle.getVin());
+		}
+		form.setInvoiceDate(invoice.getInvoiceDate());
+		form.setOdometer(invoice.getOdometer());
+		form.setPaymentMethod(invoice.getPaymentMethod());
+		if (invoice.getAmountPaidCents() != 0) {
+			form.setAmountPaid(Money.toDollars(invoice.getAmountPaidCents()));
+		}
+		form.setNotes(invoice.getNotes());
+		form.setLineItems(invoice.getLineItems().stream().map(InvoiceService::toLineForm).toList());
+		return form;
+	}
+
+	// Stripping the zeros of 100 gives 1E+2, so the scale is raised back to 0.
+	private static BigDecimal withoutTrailingZeros(BigDecimal quantity) {
+		var stripped = quantity.stripTrailingZeros();
+		return stripped.scale() < 0 ? stripped.setScale(0) : stripped;
+	}
+
+	private static LineItemForm toLineForm(LineItem item) {
+		var line = new LineItemForm();
+		line.setType(item.getType());
+		line.setDescription(item.getDescription());
+		line.setQuantity(withoutTrailingZeros(item.getQuantity()));
+		line.setUnitPrice(Money.toDollars(item.getUnitPriceCents()));
+		line.setNotes(item.getNotes());
+		return line;
+	}
+
 	private static InvoiceView toView(Invoice invoice) {
 		var customer = invoice.getCustomer();
 		var vehicle = invoice.getVehicle();
-		// toPlainString because stripping the zeros of 100 would otherwise print as 1E+2.
 		var lines = invoice.getLineItems()
 			.stream()
 			.map(item -> new LineItemView(item.getType().getLabel(), item.getDescription(),
-					item.getQuantity().stripTrailingZeros().toPlainString(), item.getUnitPriceCents(),
+					withoutTrailingZeros(item.getQuantity()).toPlainString(), item.getUnitPriceCents(),
 					item.lineTotalCents(), item.getNotes()))
 			.toList();
 		var paymentLabel = invoice.getPaymentMethod() == null ? null : invoice.getPaymentMethod().getLabel();
@@ -100,6 +215,33 @@ public class InvoiceService {
 				vehicle == null ? null : vehicle.getModel(), vehicle == null ? null : vehicle.getPlate(),
 				vehicle == null ? null : vehicle.getVin(), invoice.getOdometer(), paymentLabel, invoice.getNotes(),
 				lines, invoice.totals());
+	}
+
+	// Form vehicle fields after trimming and blank-to-null, shared by create and update.
+	private record VehicleFields(Integer year, String make, String model, String plate, String vin) {
+
+		static VehicleFields from(InvoiceForm form) {
+			var vin = blankToNull(form.getVehicleVin());
+			if (vin != null) {
+				// Locale.ROOT so the Turkish dotless-i rule cannot change the result.
+				vin = vin.toUpperCase(Locale.ROOT);
+			}
+			return new VehicleFields(form.getVehicleYear(), blankToNull(form.getVehicleMake()),
+					blankToNull(form.getVehicleModel()), blankToNull(form.getVehiclePlate()), vin);
+		}
+
+		boolean isEmpty() {
+			return year == null && make == null && model == null && plate == null && vin == null;
+		}
+
+		Vehicle newVehicle(Customer owner) {
+			return new Vehicle(owner, year, make, model, plate, vin);
+		}
+
+		void applyTo(Vehicle vehicle) {
+			vehicle.update(year, make, model, plate, vin);
+		}
+
 	}
 
 }

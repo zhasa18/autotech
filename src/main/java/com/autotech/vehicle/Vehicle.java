@@ -58,14 +58,28 @@ public class Vehicle {
 
 	public Vehicle(Customer customer, Integer modelYear, String make, String model, String plate, String vin) {
 		this.customer = Objects.requireNonNull(customer, "customer");
-		if (vin != null && vin.length() != VIN_LENGTH) {
-			throw new IllegalArgumentException("VIN must be exactly " + VIN_LENGTH + " characters");
-		}
+		requireValidVin(vin);
 		this.modelYear = modelYear;
 		this.make = make;
 		this.model = model;
 		this.plate = plate;
 		this.vin = vin;
+	}
+
+	// Validates before assigning, so a failed update leaves the vehicle unchanged.
+	public void update(Integer modelYear, String make, String model, String plate, String vin) {
+		requireValidVin(vin);
+		this.modelYear = modelYear;
+		this.make = make;
+		this.model = model;
+		this.plate = plate;
+		this.vin = vin;
+	}
+
+	private static void requireValidVin(String vin) {
+		if (vin != null && vin.length() != VIN_LENGTH) {
+			throw new IllegalArgumentException("VIN must be exactly " + VIN_LENGTH + " characters");
+		}
 	}
 
 	public Long getId() {

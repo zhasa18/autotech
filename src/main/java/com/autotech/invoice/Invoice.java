@@ -35,8 +35,7 @@ public class Invoice {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	// Assigned by Postgres from invoice_number_seq; Hibernate reads it back after the
-	// insert.
+	// Assigned by Postgres from invoice_number_seq and read back after insert.
 	@Generated
 	@Column(name = "invoice_number", insertable = false, updatable = false)
 	private Long invoiceNumber;
@@ -94,9 +93,7 @@ public class Invoice {
 		this.notes = notes;
 	}
 
-	// Compares ids because one side may be a Hibernate lazy proxy; getId() on a proxy
-	// does
-	// not initialize it.
+	// Compares ids because one side may be a lazy proxy; getId() doesn't load it.
 	private static boolean belongsTo(Vehicle vehicle, Customer customer) {
 		if (vehicle.getCustomer() == customer) {
 			return true;
@@ -131,8 +128,7 @@ public class Invoice {
 	public void removeLineItem(LineItem item) {
 		requireOwned(item);
 		lineItems.remove(item);
-		// addLineItem uses lineItems.size() as the next sort order, so gaps would cause
-		// duplicates.
+		// Renumber: addLineItem uses size() as the next order, so gaps would duplicate.
 		for (int i = 0; i < lineItems.size(); i++) {
 			lineItems.get(i).setSortOrder(i);
 		}
@@ -151,6 +147,17 @@ public class Invoice {
 		this.odometer = odometer;
 		this.paymentMethod = paymentMethod;
 		this.notes = notes;
+	}
+
+	public void changeInvoiceDate(LocalDate invoiceDate) {
+		this.invoiceDate = Objects.requireNonNull(invoiceDate, "invoiceDate");
+	}
+
+	public void changeVehicle(Vehicle vehicle) {
+		if (vehicle != null && !belongsTo(vehicle, customer)) {
+			throw new IllegalArgumentException("Vehicle does not belong to this customer");
+		}
+		this.vehicle = vehicle;
 	}
 
 	public void correctAmountPaid(long cents) {

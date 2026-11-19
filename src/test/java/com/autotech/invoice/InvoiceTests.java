@@ -346,4 +346,54 @@ class InvoiceTests {
 		assertThat(invoice.getAmountPaidCents()).isEqualTo(1000);
 	}
 
+	@Test
+	void changeInvoiceDateReplacesTheDate() {
+		var invoice = newInvoice();
+
+		invoice.changeInvoiceDate(LocalDate.of(2026, 2, 1));
+
+		assertThat(invoice.getInvoiceDate()).isEqualTo(LocalDate.of(2026, 2, 1));
+	}
+
+	@Test
+	void changeInvoiceDateRejectsNullAndKeepsTheOldDate() {
+		var invoice = newInvoice();
+
+		assertThatThrownBy(() -> invoice.changeInvoiceDate(null)).isInstanceOf(NullPointerException.class);
+		assertThat(invoice.getInvoiceDate()).isEqualTo(DATE);
+	}
+
+	@Test
+	void changeVehicleAttachesAVehicleOwnedByTheInvoiceCustomer() {
+		var customer = customer("Jordan Example");
+		var invoice = new Invoice(customer, null, DATE, null, null, null);
+		var vehicle = vehicleOf(customer);
+
+		invoice.changeVehicle(vehicle);
+
+		assertThat(invoice.getVehicle()).isSameAs(vehicle);
+	}
+
+	@Test
+	void changeVehicleWithNullDetachesTheVehicle() {
+		var customer = customer("Jordan Example");
+		var invoice = new Invoice(customer, vehicleOf(customer), DATE, null, null, null);
+
+		invoice.changeVehicle(null);
+
+		assertThat(invoice.getVehicle()).isNull();
+	}
+
+	@Test
+	void changeVehicleRejectsAVehicleOwnedByAnotherCustomerAndKeepsTheOldOne() {
+		var customer = customer("Jordan Example");
+		var original = vehicleOf(customer);
+		var invoice = new Invoice(customer, original, DATE, null, null, null);
+		var foreign = vehicleOf(customer("Casey Sample"));
+
+		assertThatThrownBy(() -> invoice.changeVehicle(foreign)).isInstanceOf(IllegalArgumentException.class)
+			.hasMessage("Vehicle does not belong to this customer");
+		assertThat(invoice.getVehicle()).isSameAs(original);
+	}
+
 }

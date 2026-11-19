@@ -43,13 +43,26 @@ public class Customer {
 	}
 
 	public Customer(String name, String phone, String email, String address) {
-		if (name == null || name.isBlank()) {
-			throw new IllegalArgumentException("Customer name must not be blank");
-		}
+		requireName(name);
 		this.name = name;
 		this.phone = phone;
 		this.email = email;
 		this.address = address;
+	}
+
+	// Validates before assigning, so a failed update leaves the customer unchanged.
+	public void update(String name, String phone, String email, String address) {
+		requireName(name);
+		this.name = name;
+		this.phone = phone;
+		this.email = email;
+		this.address = address;
+	}
+
+	private static void requireName(String name) {
+		if (name == null || name.isBlank()) {
+			throw new IllegalArgumentException("Customer name must not be blank");
+		}
 	}
 
 	public Long getId() {

@@ -15,9 +15,7 @@ public final class Money {
 
 	public static long toCents(BigDecimal dollars) {
 		Objects.requireNonNull(dollars, "dollars");
-		// stripTrailingZeros so 45.500 is accepted; scale can be negative for 100, which
-		// is
-		// fine.
+		// Strip zeros so 45.500 is accepted; a negative scale (100) is harmless here.
 		if (dollars.stripTrailingZeros().scale() > CENT_DIGITS) {
 			throw new IllegalArgumentException("Amount may have at most " + CENT_DIGITS + " decimal places");
 		}
@@ -27,6 +25,10 @@ public final class Money {
 		catch (ArithmeticException ex) {
 			throw new IllegalArgumentException("Amount is too large", ex);
 		}
+	}
+
+	public static BigDecimal toDollars(long cents) {
+		return BigDecimal.valueOf(cents, CENT_DIGITS);
 	}
 
 	public static String format(long cents) {

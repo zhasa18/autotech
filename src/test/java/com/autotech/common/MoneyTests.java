@@ -51,6 +51,26 @@ class MoneyTests {
 	}
 
 	@Test
+	void centsConvertToDollarsWithTwoDecimalPlaces() {
+		assertThat(Money.toDollars(4550)).isEqualTo(new BigDecimal("45.50"));
+	}
+
+	@Test
+	void zeroCentsConvertToZeroDollarsWithScaleTwo() {
+		assertThat(Money.toDollars(0)).isEqualTo(new BigDecimal("0.00"));
+	}
+
+	@Test
+	void subDollarCentsConvertToDollarsWithLeadingZero() {
+		assertThat(Money.toDollars(5)).isEqualTo(new BigDecimal("0.05"));
+	}
+
+	@Test
+	void dollarsRoundTripThroughCents() {
+		assertThat(Money.toCents(Money.toDollars(123456))).isEqualTo(123456);
+	}
+
+	@Test
 	void formatsZero() {
 		assertThat(Money.format(0)).isEqualTo("$0.00");
 	}

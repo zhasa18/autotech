@@ -14,6 +14,7 @@
 	<div class="mb-4 flex items-center justify-between print:hidden">
 		<div class="flex gap-4">
 			<a th:href="@{/invoices/{id}(id=${invoice.id()})}" class="text-sm font-semibold text-slate-700 underline hover:text-slate-900">Back to invoice</a>
+			<a th:href="@{/invoices}" class="text-sm font-semibold text-slate-700 underline hover:text-slate-900">All invoices</a>
 			<a th:href="@{/settings}" class="text-sm font-semibold text-slate-700 underline hover:text-slate-900">Settings</a>
 		</div>
 		<button type="button" onclick="window.print()" class="rounded-md bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">Print</button>

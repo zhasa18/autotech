@@ -4,7 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -26,6 +30,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
 
+import com.autotech.common.HomeController;
 import com.autotech.common.MoneyFormatter;
 import com.autotech.common.SecurityConfig;
 import com.autotech.settings.ShopSettingsService;
@@ -38,13 +43,17 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-@WebMvcTest(InvoiceController.class)
+@WebMvcTest({ InvoiceController.class, HomeController.class })
 @Import({ SecurityConfig.class, MoneyFormatter.class })
 class InvoiceControllerTests {
 
@@ -81,6 +90,10 @@ class InvoiceControllerTests {
 	// Overrides replace defaults because MockMvc's param() appends a second value, which
 	// Spring joins into "Jordan Example, " and so never fails validation.
 	private static MockHttpServletRequestBuilder validSave(String... overrides) {
+		return validPost("/invoices", overrides);
+	}
+
+	private static MockHttpServletRequestBuilder validPost(String path, String... overrides) {
 		var params = new LinkedHashMap<String, String>();
 		params.put("customerName", "Jordan Example");
 		params.put("invoiceDate", "2026-03-10");
@@ -91,7 +104,7 @@ class InvoiceControllerTests {
 		for (int i = 0; i < overrides.length; i += 2) {
 			params.put(overrides[i], overrides[i + 1]);
 		}
-		var request = post("/invoices").with(user("staff")).with(csrf());
+		var request = post(path).with(user("staff")).with(csrf());
 		params.forEach((name, value) -> request.param(name, value));
 		return request;
 	}
@@ -398,6 +411,252 @@ class InvoiceControllerTests {
 		mockMvc.perform(get("/invoices/7/print").accept(MediaType.TEXT_HTML))
 			.andExpect(status().is3xxRedirection())
 			.andExpect(redirectedUrl("/login"));
+	}
+
+	private static InvoiceSummary summary(long id, long number, String customer, String vehicle) {
+		return new InvoiceSummary(id, InvoiceNumbers.format(number), LocalDate.of(2026, 3, 10), customer, vehicle, 9100,
+				7100);
+	}
+
+	@Test
+	void listShowsRowsInServiceOrderWithViewEditAndPrintLinks() throws Exception {
+		var rows = List.of(summary(8, 1002, "Casey Sample", "2015 Honda Accord"),
+				summary(7, 1001, "Jordan Example", null));
+		given(invoiceService.list(any(Pageable.class))).willReturn(new PageImpl<>(rows, PageRequest.of(0, 25), 2));
+
+		var html = mockMvc.perform(get("/invoices").with(user("staff")))
+			.andExpect(status().isOk())
+			.andExpect(view().name("invoice/list"))
+			.andExpect(content().string(containsString("href=\"/invoices/8\"")))
+			.andExpect(content().string(containsString("href=\"/invoices/8/edit\"")))
+			.andExpect(content().string(containsString("href=\"/invoices/8/print\"")))
+			.andExpect(content().string(containsString("href=\"/invoices/7/edit\"")))
+			.andExpect(content().string(containsString("aria-label=\"Edit INV-1002\"")))
+			.andExpect(content().string(containsString("2015 Honda Accord")))
+			.andExpect(content().string(containsString("Mar 10, 2026")))
+			.andExpect(content().string(containsString("$91.00")))
+			.andExpect(content().string(containsString("$71.00")))
+			.andExpect(content().string(containsString("Page 1 of 1")))
+			.andReturn()
+			.getResponse()
+			.getContentAsString();
+
+		assertThat(html.indexOf("INV-1002")).isPositive().isLessThan(html.indexOf("INV-1001"));
+		assertThat(html).doesNotContain("Previous").doesNotContain(">Next<");
+	}
+
+	@Test
+	void listWithNoInvoicesShowsEmptyStateWithLinkToCreateOne() throws Exception {
+		given(invoiceService.list(any(Pageable.class))).willReturn(new PageImpl<>(List.of(), PageRequest.of(0, 25), 0));
+
+		mockMvc.perform(get("/invoices").with(user("staff")))
+			.andExpect(status().isOk())
+			.andExpect(content().string(containsString("No invoices yet.")))
+			.andExpect(content().string(containsString("href=\"/invoices/new\"")))
+			.andExpect(content().string(not(containsString("<table"))));
+	}
+
+	@Test
+	void listOnAMiddlePageLinksToThePreviousAndNextPages() throws Exception {
+		var rows = List.of(summary(8, 1002, "Casey Sample", null));
+		given(invoiceService.list(any(Pageable.class))).willReturn(new PageImpl<>(rows, PageRequest.of(1, 25), 60));
+
+		mockMvc.perform(get("/invoices").param("page", "1").with(user("staff")))
+			.andExpect(status().isOk())
+			.andExpect(content().string(containsString("Page 2 of 3")))
+			.andExpect(content().string(containsString("href=\"/invoices?page=0\"")))
+			.andExpect(content().string(containsString("href=\"/invoices?page=2\"")));
+	}
+
+	@Test
+	void listAsksTheServiceForTwentyFiveNewestFirst() throws Exception {
+		given(invoiceService.list(any(Pageable.class)))
+			.willReturn(new PageImpl<>(List.of(), PageRequest.of(2, 25), 60));
+
+		mockMvc.perform(get("/invoices").param("page", "2").with(user("staff"))).andExpect(status().isOk());
+
+		var captor = ArgumentCaptor.forClass(Pageable.class);
+		verify(invoiceService).list(captor.capture());
+		assertThat(captor.getValue().getPageNumber()).isEqualTo(2);
+		assertThat(captor.getValue().getPageSize()).isEqualTo(25);
+		assertThat(captor.getValue().getSort()).isEqualTo(Sort.by(Sort.Direction.DESC, "invoiceNumber"));
+	}
+
+	@Test
+	void listRedirectsToTheLastPageWhenThePageIsBeyondTheEnd() throws Exception {
+		given(invoiceService.list(any(Pageable.class)))
+			.willReturn(new PageImpl<>(List.of(), PageRequest.of(500, 25), 30));
+
+		mockMvc.perform(get("/invoices").param("page", "500").with(user("staff")))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(redirectedUrl("/invoices?page=1"));
+	}
+
+	@Test
+	void listClampsANegativePageToTheFirstPage() throws Exception {
+		given(invoiceService.list(any(Pageable.class))).willReturn(new PageImpl<>(List.of()));
+
+		mockMvc.perform(get("/invoices").param("page", "-4").with(user("staff"))).andExpect(status().isOk());
+
+		var captor = ArgumentCaptor.forClass(Pageable.class);
+		verify(invoiceService).list(captor.capture());
+		assertThat(captor.getValue().getPageNumber()).isZero();
+	}
+
+	@Test
+	void rootRedirectsToTheInvoiceList() throws Exception {
+		mockMvc.perform(get("/").with(user("staff")))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(redirectedUrl("/invoices"));
+	}
+
+	@Test
+	void showPageLinksToEditAndTheList() throws Exception {
+		var line = new LineItemView("Part", "Front bumper cover", "2", 4550, 9100, null);
+		var invoiceView = new InvoiceView(7, 1001L, LocalDate.of(2026, 3, 10), "Jordan Example", null, null, null, 2015,
+				"Honda", "Accord", null, null, null, "Card", null, List.of(line),
+				new InvoiceTotals(9100, 0, 9100, 2000, 7100));
+		given(invoiceService.findView(7L)).willReturn(Optional.of(invoiceView));
+
+		mockMvc.perform(get("/invoices/7").with(user("staff")))
+			.andExpect(content().string(containsString("href=\"/invoices/7/edit\"")))
+			.andExpect(content().string(containsString("href=\"/invoices\"")))
+			.andExpect(content().string(containsString("Jordan Example")))
+			.andExpect(content().string(containsString("Honda")));
+	}
+
+	private static InvoiceForm savedForm() {
+		var form = InvoiceForm.blank(LocalDate.of(2026, 3, 10));
+		form.setCustomerName("Jordan Example");
+		var line = form.getLineItems().get(0);
+		line.setDescription("Front bumper cover");
+		line.setUnitPrice(new BigDecimal("45.50"));
+		return form;
+	}
+
+	@Test
+	void editFormIsPrefilledAndPostsToTheInvoiceUrl() throws Exception {
+		given(invoiceService.findForm(7L)).willReturn(Optional.of(savedForm()));
+		given(invoiceService.findFormattedNumber(7L)).willReturn(Optional.of("INV-1001"));
+
+		mockMvc.perform(get("/invoices/7/edit").with(user("staff")))
+			.andExpect(status().isOk())
+			.andExpect(view().name("invoice/form"))
+			.andExpect(content().string(containsString("value=\"Jordan Example\"")))
+			.andExpect(content().string(containsString("value=\"45.50\"")))
+			.andExpect(content().string(containsString("action=\"/invoices/7\"")))
+			.andExpect(content().string(containsString("Edit invoice INV-1001")))
+			.andExpect(content().string(containsString("href=\"/invoices\"")))
+			.andExpect(content().string(containsString(">Cancel<")));
+	}
+
+	@Test
+	void newFormPostsToTheCollectionUrlAndHasNoCancelLink() throws Exception {
+		mockMvc.perform(get("/invoices/new").with(user("staff")))
+			.andExpect(content().string(containsString("action=\"/invoices\"")))
+			.andExpect(content().string(containsString("New invoice")))
+			.andExpect(content().string(not(containsString(">Cancel<"))));
+	}
+
+	@Test
+	void editFormForUnknownInvoiceIsNotFoundWithFriendlyPage() throws Exception {
+		given(invoiceService.findForm(99L)).willReturn(Optional.empty());
+
+		mockMvc.perform(get("/invoices/99/edit").with(user("staff")))
+			.andExpect(status().isNotFound())
+			.andExpect(content().string(containsString("Page not found")));
+	}
+
+	@Test
+	void unknownInvoiceShowPageRendersTheFriendlyNotFoundPage() throws Exception {
+		given(invoiceService.findView(99L)).willReturn(Optional.empty());
+
+		mockMvc.perform(get("/invoices/99").with(user("staff")))
+			.andExpect(status().isNotFound())
+			.andExpect(content().string(containsString("Page not found")))
+			.andExpect(content().string(not(containsString("InvoiceNotFoundException"))));
+	}
+
+	@Test
+	void unknownInvoicePrintPageRendersTheFriendlyNotFoundPage() throws Exception {
+		given(invoiceService.findPrintView(99L)).willReturn(Optional.empty());
+
+		mockMvc.perform(get("/invoices/99/print").with(user("staff")))
+			.andExpect(status().isNotFound())
+			.andExpect(content().string(containsString("Page not found")));
+	}
+
+	@Test
+	void validEditUpdatesTheInvoiceAndRedirectsToIt() throws Exception {
+		mockMvc.perform(validPost("/invoices/7"))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(redirectedUrl("/invoices/7"));
+
+		var captor = ArgumentCaptor.forClass(InvoiceForm.class);
+		verify(invoiceService).update(eq(7L), captor.capture());
+		assertThat(captor.getValue().getCustomerName()).isEqualTo("Jordan Example");
+		verify(invoiceService, never()).create(any(InvoiceForm.class));
+	}
+
+	@Test
+	void invalidEditShowsFieldErrorKeepsTheInvoiceUrlAndUpdatesNothing() throws Exception {
+		mockMvc.perform(validPost("/invoices/7", "customerName", " "))
+			.andExpect(status().isOk())
+			.andExpect(view().name("invoice/form"))
+			.andExpect(model().attributeHasFieldErrors("invoiceForm", "customerName"))
+			.andExpect(content().string(containsString("action=\"/invoices/7\"")));
+
+		verify(invoiceService, never()).update(anyLong(), any(InvoiceForm.class));
+		verify(invoiceService, never()).create(any(InvoiceForm.class));
+	}
+
+	@Test
+	void addLineWhileEditingKeepsTheInvoiceUrlAndSavesNothing() throws Exception {
+		var result = mockMvc.perform(validPost("/invoices/7", "customerName", "").param("addLine", "true"))
+			.andExpect(status().isOk())
+			.andExpect(view().name("invoice/form"))
+			.andExpect(model().hasNoErrors())
+			.andExpect(content().string(containsString("action=\"/invoices/7\"")))
+			.andReturn();
+
+		assertThat(modelForm(result).getLineItems()).hasSize(2);
+		verify(invoiceService, never()).update(anyLong(), any(InvoiceForm.class));
+	}
+
+	@Test
+	void removeLineWhileEditingKeepsTheInvoiceUrlAndSavesNothing() throws Exception {
+		var result = mockMvc
+			.perform(validPost("/invoices/7", "customerName", "").param("lineItems[1].type", "LABOR")
+				.param("lineItems[1].description", "Body work")
+				.param("lineItems[1].quantity", "2")
+				.param("lineItems[1].unitPrice", "85")
+				.param("removeLine", "0"))
+			.andExpect(status().isOk())
+			.andExpect(model().hasNoErrors())
+			.andExpect(content().string(containsString("action=\"/invoices/7\"")))
+			.andReturn();
+
+		assertThat(modelForm(result).getLineItems()).extracting(LineItemForm::getDescription)
+			.containsExactly("Body work");
+		verify(invoiceService, never()).update(anyLong(), any(InvoiceForm.class));
+	}
+
+	@Test
+	void updateOfUnknownInvoiceIsNotFound() throws Exception {
+		doThrow(new InvoiceNotFoundException(99L)).when(invoiceService).update(eq(99L), any(InvoiceForm.class));
+
+		mockMvc.perform(validPost("/invoices/99"))
+			.andExpect(status().isNotFound())
+			.andExpect(content().string(containsString("Page not found")));
+	}
+
+	@Test
+	void newPageIsNotMistakenForAnInvoiceId() throws Exception {
+		mockMvc.perform(get("/invoices/new").with(user("staff")))
+			.andExpect(status().isOk())
+			.andExpect(view().name("invoice/form"));
+
+		verifyNoInteractions(invoiceService);
 	}
 
 	@Test

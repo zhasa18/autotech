@@ -77,8 +77,7 @@ public class LineItem {
 		this.sortOrder = sortOrder;
 	}
 
-	// Validates everything before assigning, so a failed update leaves the item
-	// unchanged.
+	// Validates first, so a failed update leaves the item unchanged.
 	void update(LineItemType type, String description, BigDecimal quantity, long unitPriceCents, String notes) {
 		validate(type, description, quantity, unitPriceCents);
 		this.type = type;

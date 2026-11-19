@@ -13,6 +13,11 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+    properties:
+      hibernate:
+        # Loads lazy customers, vehicles and line items for a whole page of invoices in a
+        # few batched queries instead of one per row.
+        default_batch_fetch_size: 50
 
 autotech:
   time-zone: America/Chicago
