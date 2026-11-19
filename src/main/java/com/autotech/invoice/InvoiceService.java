@@ -52,6 +52,13 @@ public class InvoiceService {
 		return invoiceRepository.findWithDetailsById(id).map(InvoiceService::toView);
 	}
 
+	@Transactional(readOnly = true)
+	public Optional<InvoicePrintView> findPrintView(long id) {
+		return invoiceRepository.findWithDetailsById(id)
+			.map(InvoiceService::toView)
+			.map(view -> new InvoicePrintView(view, PrintLayout.paginate(view.lineItems())));
+	}
+
 	private Vehicle createVehicle(Customer customer, InvoiceForm form) {
 		var make = blankToNull(form.getVehicleMake());
 		var model = blankToNull(form.getVehicleModel());

@@ -8,7 +8,10 @@
 </head>
 <body class="bg-slate-50 text-slate-900 antialiased">
 <main class="mx-auto max-w-5xl px-4 py-8">
-	<h1 class="mb-6 text-2xl font-semibold tracking-tight">New invoice</h1>
+	<div class="mb-6 flex items-baseline justify-between">
+		<h1 class="text-2xl font-semibold tracking-tight">New invoice</h1>
+		<a th:href="@{/settings}" class="text-sm text-slate-600 underline hover:text-slate-900">Settings</a>
+	</div>
 
 	<form th:action="@{/invoices}" th:object="${invoiceForm}" method="post" novalidate class="space-y-6">
 		<!-- First submit button in the DOM is what Enter triggers; it must be Save, not a Remove button. -->

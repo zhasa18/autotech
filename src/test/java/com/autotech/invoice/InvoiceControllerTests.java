@@ -2,6 +2,7 @@ package com.autotech.invoice;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
@@ -27,6 +28,9 @@ import java.util.Optional;
 
 import com.autotech.common.MoneyFormatter;
 import com.autotech.common.SecurityConfig;
+import com.autotech.settings.ShopSettingsService;
+import com.autotech.settings.ShopSettingsView;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -60,9 +64,18 @@ class InvoiceControllerTests {
 	@MockitoBean
 	private InvoiceService invoiceService;
 
+	@MockitoBean
+	private ShopSettingsService shopSettingsService;
+
 	@Autowired
 	InvoiceControllerTests(MockMvc mockMvc) {
 		this.mockMvc = mockMvc;
+	}
+
+	@BeforeEach
+	void configuredShop() {
+		given(shopSettingsService.current()).willReturn(
+				new ShopSettingsView("Example Garage", "Fixing things", "1 Test Road, Sampletown", "(555) 555-0100"));
 	}
 
 	// Overrides replace defaults because MockMvc's param() appends a second value, which
@@ -258,6 +271,133 @@ class InvoiceControllerTests {
 			.andExpect(content().string(containsString("$45.50")))
 			.andExpect(content().string(containsString("$91.00")))
 			.andExpect(content().string(containsString("$71.00")));
+	}
+
+	private static InvoicePrintView printView(int lineCount) {
+		var lines = java.util.stream.IntStream.rangeClosed(1, lineCount)
+			.mapToObj(i -> new LineItemView("Part", "Front bumper cover", "2", 4550, 9100, null))
+			.toList();
+		var invoiceView = new InvoiceView(7, 1001L, LocalDate.of(2026, 3, 10), "Jordan Example", "(555) 010-1111", null,
+				"2 Sample Lane", 2015, "Honda", "Accord", "ABC123", "1HGCM82633A004352", 42000, "Card",
+				"Call when ready", lines, new InvoiceTotals(9100, 0, 9100, 2000, 7100));
+		return new InvoicePrintView(invoiceView, PrintLayout.paginate(lines));
+	}
+
+	@Test
+	void printPageRendersWhenOptionalFieldsAreMissing() throws Exception {
+		var line = new LineItemView("Labor", "Paint touch-up", "1", 8500, 8500, null);
+		var invoiceView = new InvoiceView(7, 1001L, LocalDate.of(2026, 3, 10), "Jordan Example", null, null, null, null,
+				null, null, null, null, null, null, null, List.of(line), new InvoiceTotals(0, 8500, 8500, 0, 8500));
+		given(invoiceService.findPrintView(7L))
+			.willReturn(Optional.of(new InvoicePrintView(invoiceView, PrintLayout.paginate(List.of(line)))));
+		given(shopSettingsService.current())
+			.willReturn(new ShopSettingsView("Example Garage", null, "1 Test Street", "(555) 555-0100"));
+
+		mockMvc.perform(get("/invoices/7/print").with(user("staff")))
+			.andExpect(status().isOk())
+			.andExpect(content().string(containsString("INV-1001")))
+			.andExpect(content().string(containsString("Paint touch-up")))
+			.andExpect(content().string(not(containsString("Example Garage |"))));
+	}
+
+	@Test
+	void printPageShowsInvoiceNumberShopAndTotalDue() throws Exception {
+		given(invoiceService.findPrintView(7L)).willReturn(Optional.of(printView(1)));
+
+		mockMvc.perform(get("/invoices/7/print").with(user("staff")))
+			.andExpect(status().isOk())
+			.andExpect(view().name("invoice/print"))
+			.andExpect(content().string(containsString("INV-1001")))
+			.andExpect(content().string(containsString("Example Garage | Fixing things")))
+			.andExpect(content().string(containsString("TOTAL DUE:")))
+			.andExpect(content().string(containsString("42,000")))
+			.andExpect(content().string(containsString("Mar 10, 2026")))
+			.andExpect(content().string(containsString("$71.00")));
+	}
+
+	@Test
+	void printPageWithUnconfiguredShopShowsSetupNoticeAndStillRendersInvoice() throws Exception {
+		given(shopSettingsService.current()).willReturn(ShopSettingsView.empty());
+		given(invoiceService.findPrintView(7L)).willReturn(Optional.of(printView(1)));
+
+		mockMvc.perform(get("/invoices/7/print").with(user("staff")))
+			.andExpect(status().isOk())
+			.andExpect(content().string(containsString("Shop details aren't set up yet.")))
+			.andExpect(content().string(containsString("INV-1001")))
+			.andExpect(content().string(containsString("TOTAL DUE:")));
+	}
+
+	@Test
+	void printPageWithConfiguredShopHasNoSetupNotice() throws Exception {
+		given(invoiceService.findPrintView(7L)).willReturn(Optional.of(printView(1)));
+
+		mockMvc.perform(get("/invoices/7/print").with(user("staff")))
+			.andExpect(content().string(not(containsString("aren't set up yet"))));
+	}
+
+	@Test
+	void printPageShowsVinAfterThePlateAndNoDiscountRow() throws Exception {
+		given(invoiceService.findPrintView(7L)).willReturn(Optional.of(printView(1)));
+
+		var html = mockMvc.perform(get("/invoices/7/print").with(user("staff")))
+			.andReturn()
+			.getResponse()
+			.getContentAsString();
+
+		assertThat(html.indexOf("ABC123")).isPositive().isLessThan(html.indexOf("1HGCM82633A004352"));
+		assertThat(html).doesNotContain("Discount");
+	}
+
+	@Test
+	void printPageTaxRowsHaveNoAmounts() throws Exception {
+		given(invoiceService.findPrintView(7L)).willReturn(Optional.of(printView(1)));
+
+		var html = mockMvc.perform(get("/invoices/7/print").with(user("staff")))
+			.andReturn()
+			.getResponse()
+			.getContentAsString();
+
+		int taxRate = html.indexOf("Tax rate:");
+		int totalDue = html.indexOf("TOTAL DUE:");
+		assertThat(taxRate).isPositive().isLessThan(totalDue);
+		assertThat(html.substring(taxRate, totalDue)).contains("Sales tax ($):").doesNotContainPattern("\\$\\d");
+	}
+
+	@Test
+	void printPageBlankRowsDoNotShowZeroDollars() throws Exception {
+		given(invoiceService.findPrintView(7L)).willReturn(Optional.of(printView(1)));
+
+		mockMvc.perform(get("/invoices/7/print").with(user("staff")))
+			.andExpect(status().isOk())
+			.andExpect(content().string(not(containsString("$0.00"))));
+	}
+
+	@Test
+	void printPageWithThirteenItemsShowsPageNumbersAndTotalsOnlyOnce() throws Exception {
+		given(invoiceService.findPrintView(7L)).willReturn(Optional.of(printView(13)));
+
+		var html = mockMvc.perform(get("/invoices/7/print").with(user("staff")))
+			.andReturn()
+			.getResponse()
+			.getContentAsString();
+
+		assertThat(html).contains("Page 2 of 2").contains("(continued)");
+		assertThat(html.split("TOTAL DUE:", -1)).hasSize(2);
+		assertThat(html.split("break-after-page", -1)).hasSize(2);
+	}
+
+	@Test
+	void unknownInvoicePrintReturnsNotFound() throws Exception {
+		given(invoiceService.findPrintView(99L)).willReturn(Optional.empty());
+
+		mockMvc.perform(get("/invoices/99/print").with(user("staff"))).andExpect(status().isNotFound());
+	}
+
+	@Test
+	void unauthenticatedPrintRequestRedirectsToLogin() throws Exception {
+		mockMvc.perform(get("/invoices/7/print").accept(MediaType.TEXT_HTML))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(redirectedUrl("/login"));
 	}
 
 	@Test

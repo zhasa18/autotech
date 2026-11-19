@@ -43,6 +43,15 @@ class FlywayMigrationTests {
 	}
 
 	@Test
+	void shopSettingsStartsEmptyAndAllowsOnlyRowOne() {
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM shop_settings", Long.class)).isZero();
+
+		assertThatThrownBy(() -> jdbcTemplate.update("INSERT INTO shop_settings (id) VALUES (2)"))
+			.isInstanceOf(DataIntegrityViolationException.class)
+			.hasMessageContaining("ck_shop_settings_single_row");
+	}
+
+	@Test
 	void blankCustomerNameIsRejected() {
 		assertThatThrownBy(() -> jdbcTemplate.update("INSERT INTO customer (name) VALUES ('   ')"))
 			.isInstanceOf(DataIntegrityViolationException.class)

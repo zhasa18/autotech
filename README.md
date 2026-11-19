@@ -1,6 +1,6 @@
 # Autotech Job Ledger
 
-Invoicing app for Autotech LLC, an auto body shop in Coralville, IA. The goal is to create a customer invoice and print it from the browser.
+Invoicing app for an auto body shop. The goal is to create a customer invoice and print it from the browser.
 
 Current version: **1.0.0**. This version is the project foundation: there are no invoice pages yet.
 

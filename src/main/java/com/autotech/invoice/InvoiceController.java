@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 
+import com.autotech.settings.ShopSettingsService;
 import jakarta.validation.Valid;
 import org.springframework.beans.InvalidPropertyException;
 import org.springframework.http.ResponseEntity;
@@ -32,9 +33,12 @@ public class InvoiceController {
 
 	private final Clock clock;
 
-	public InvoiceController(InvoiceService invoiceService, Clock clock) {
+	private final ShopSettingsService shopSettingsService;
+
+	public InvoiceController(InvoiceService invoiceService, Clock clock, ShopSettingsService shopSettingsService) {
 		this.invoiceService = invoiceService;
 		this.clock = clock;
+		this.shopSettingsService = shopSettingsService;
 	}
 
 	@ModelAttribute("lineItemTypes")
@@ -98,6 +102,15 @@ public class InvoiceController {
 		var view = invoiceService.findView(id).orElseThrow(() -> new InvoiceNotFoundException(id));
 		model.addAttribute("invoice", view);
 		return "invoice/show";
+	}
+
+	@GetMapping("/{id}/print")
+	String print(@PathVariable long id, Model model) {
+		var view = invoiceService.findPrintView(id).orElseThrow(() -> new InvoiceNotFoundException(id));
+		model.addAttribute("invoice", view.invoice());
+		model.addAttribute("pages", view.pages());
+		model.addAttribute("shop", shopSettingsService.current());
+		return "invoice/print";
 	}
 
 }

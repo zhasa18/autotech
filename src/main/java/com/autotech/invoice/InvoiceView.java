@@ -12,4 +12,8 @@ public record InvoiceView(long id, Long invoiceNumber, LocalDate invoiceDate, St
 		String vehiclePlate, String vehicleVin, Integer odometer, String paymentMethodLabel, String notes,
 		List<LineItemView> lineItems, InvoiceTotals totals) {
 
+	public String formattedNumber() {
+		return InvoiceNumbers.format(invoiceNumber);
+	}
+
 }
