@@ -3,6 +3,9 @@ package com.autotech;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.authenticated;
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.unauthenticated;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,6 +13,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 @Import(TestcontainersConfiguration.class)
@@ -42,6 +46,22 @@ class DevLoginTests {
 	@Test
 	void wrongPasswordIsRejected() throws Exception {
 		mockMvc.perform(formLogin().user(username).password(password + "-wrong")).andExpect(unauthenticated());
+	}
+
+	@Test
+	void wrongPasswordRedirectsBackToLoginPageWithError() throws Exception {
+		mockMvc.perform(formLogin("/login").user(username).password(password + "-wrong"))
+			.andExpect(redirectedUrl("/login?error"));
+	}
+
+	@Test
+	void stylesheetIsReachableWithoutLogin() throws Exception {
+		mockMvc.perform(get("/css/app.css")).andExpect(status().isOk());
+	}
+
+	@Test
+	void browserRequestWithoutLoginIsRedirectedToLoginPage() throws Exception {
+		mockMvc.perform(get("/invoices").accept(MediaType.TEXT_HTML)).andExpect(redirectedUrl("/login"));
 	}
 
 }
