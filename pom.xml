@@ -33,6 +33,7 @@
 		<checkstyle-engine.version>10.26.1</checkstyle-engine.version>
 		<frontend-maven-plugin.version>2.0.2</frontend-maven-plugin.version>
 		<skipTests>false</skipTests>
+		<jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
 		<node.version>v26.13.0</node.version>
 	</properties>
 	<dependencies>
@@ -175,6 +176,28 @@
 						<phase>validate</phase>
 						<goals>
 							<goal>check</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<!-- Measures which Java code the tests run. After ./mvnw verify, open
+				     target/site/jacoco/index.html for the coverage report. -->
+				<groupId>org.jacoco</groupId>
+				<artifactId>jacoco-maven-plugin</artifactId>
+				<version>${jacoco-maven-plugin.version}</version>
+				<executions>
+					<execution>
+						<id>prepare-agent</id>
+						<goals>
+							<goal>prepare-agent</goal>
+						</goals>
+					</execution>
+					<execution>
+						<id>report</id>
+						<phase>verify</phase>
+						<goals>
+							<goal>report</goal>
 						</goals>
 					</execution>
 				</executions>

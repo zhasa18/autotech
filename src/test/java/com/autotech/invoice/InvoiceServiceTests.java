@@ -11,15 +11,15 @@ import com.autotech.TestcontainersConfiguration;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
-import org.springframework.transaction.annotation.Transactional;
 
-@Import(TestcontainersConfiguration.class)
-@SpringBootTest
-@Transactional
+// A JPA slice: loads entities, repositories and Flyway against real Postgres, but not
+// the web layer. Each test runs in a transaction that is rolled back afterwards.
+@Import({ TestcontainersConfiguration.class, InvoiceService.class })
+@DataJpaTest
 class InvoiceServiceTests {
 
 	private static final LocalDate DATE = LocalDate.of(2026, 3, 10);

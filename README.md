@@ -54,7 +54,7 @@ Open http://localhost:5173. Vite reloads the page as you edit, and passes `/api`
 ./mvnw clean verify
 ```
 
-This runs the Java tests and the frontend tests. Java tests start their own Postgres container, so Docker must be running.
+This runs the Java tests and the frontend tests. Java tests start their own Postgres container, so Docker must be running. Afterwards, `target/site/jacoco/index.html` shows which Java code the tests cover.
 
 ## Health checks
 

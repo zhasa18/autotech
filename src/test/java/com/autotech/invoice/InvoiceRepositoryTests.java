@@ -13,13 +13,13 @@ import com.autotech.vehicle.VehicleRepository;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.transaction.annotation.Transactional;
 
+// A JPA slice: loads entities, repositories and Flyway against real Postgres, but not
+// the web layer. Each test runs in a transaction that is rolled back afterwards.
 @Import(TestcontainersConfiguration.class)
-@SpringBootTest
-@Transactional
+@DataJpaTest
 class InvoiceRepositoryTests {
 
 	private final CustomerRepository customerRepository;
