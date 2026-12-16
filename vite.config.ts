@@ -12,7 +12,8 @@ export default defineConfig({
 		emptyOutDir: true,
 	},
 	server: {
-		// `npm run dev` serves the app on :5173 with hot reload and passes API calls to the
+		port: 3000,
+		// `npm run dev` serves the app on :3000 with hot reload and passes API calls to the
 		// Spring Boot app on :8080, so cookies (session and CSRF) work as in production.
 		proxy: {
 			'/api': 'http://localhost:8080',

@@ -31,22 +31,24 @@ Maven builds both: `frontend-maven-plugin` downloads Node, runs `npm ci`, then `
 
 This starts Postgres through Docker Compose and runs the app on http://localhost:8080. Sign in with the dev user set in `src/main/resources/application-dev.yml`.
 
-To run it in the background instead, use `./start.sh`. It waits until the app is ready, then prints the URL; logs go to `.run/app.log`. `./stop.sh` stops the app and Postgres, and keeps the database data.
+For day-to-day development, use `./start.sh` instead. It starts Postgres, the app and the Vite dev server in the background, waits until they are ready, then prints the URLs. Develop at http://localhost:3000, where React changes appear instantly; http://localhost:8080 serves the app as Maven built it. Java changes restart the app automatically through Spring Boot DevTools once they are compiled, for example by your editor on save. Logs go to `.run/app.log` and `.run/vite.log`. `./stop.sh` stops Vite, the app and Postgres, and keeps the database data.
 
 `./test.sh` runs all tests, `./test.sh MoneyTests` runs one class, and `./test.sh --ci` runs the format check, lint and tests like CI does. Docker must be running, because the database tests start Postgres in a container.
+
+`./seed.sh` fills an empty local database with sample shop settings, customers, vehicles and invoices. Start the app once first so the tables exist. `./seed.sh --reset` deletes all customers, vehicles and invoices before adding the sample data.
 
 Database settings can be overridden with `DB_URL`, `DB_USERNAME` and `DB_PASSWORD`. The defaults are for local development only.
 
 ## Working on the frontend
 
-For hot reload while editing React code, run the Spring Boot app as above, then in a second terminal:
+`./start.sh` already runs the Vite dev server. To run it by hand instead, start the Spring Boot app, then in a second terminal:
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open http://localhost:5173. Vite reloads the page as you edit, and passes `/api` calls to the app on port 8080. `npm test` runs the frontend tests on their own.
+Open http://localhost:3000. Vite updates the page as you edit, and passes `/api` calls to the app on port 8080. `npm test` runs the frontend tests on their own. Node doesn't have to be installed: Maven downloads it to `target/node`, and `./start.sh` uses that copy when there is no system Node.
 
 ## Test
 
