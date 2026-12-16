@@ -1,0 +1,8 @@
+/* Scan only the React app (src/main/frontend) for class names, not the Java sources. */
+@import "tailwindcss" source("../");
+
+/* Tailwind has no utility for @page, so the paper size and margin are set here. */
+@page {
+	size: letter;
+	margin: 0.5in;
+}
