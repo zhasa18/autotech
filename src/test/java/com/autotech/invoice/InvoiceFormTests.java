@@ -76,35 +76,6 @@ class InvoiceFormTests {
 	}
 
 	@Test
-	void removeLineDropsTheMiddleLine() {
-		var form = form("Jordan Example", null, List.of(line("First"), line("Second"), line("Third")));
-
-		form.removeLine(1);
-
-		assertThat(form.getLineItems()).extracting(LineItemForm::getDescription).containsExactly("First", "Third");
-	}
-
-	@Test
-	void removingTheOnlyLineLeavesOneEmptyLine() {
-		var form = form("Jordan Example", null, List.of(line("Only")));
-
-		form.removeLine(0);
-
-		assertThat(form.getLineItems()).hasSize(1);
-		assertThat(form.getLineItems().get(0).getDescription()).isEmpty();
-	}
-
-	@Test
-	void removeLineIgnoresOutOfRangeIndexes() {
-		var form = form("Jordan Example", null, List.of(line("First"), line("Second")));
-
-		form.removeLine(-1);
-		form.removeLine(2);
-
-		assertThat(form.getLineItems()).extracting(LineItemForm::getDescription).containsExactly("First", "Second");
-	}
-
-	@Test
 	void nullLineListIsTreatedAsEmpty() {
 		assertThat(form("Jordan Example", null, null).getLineItems()).isEmpty();
 	}

@@ -4,8 +4,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * Form-backing object for the settings page. Mutable so a rejected submission can be
- * redisplayed with what the user typed.
+ * Shop details as the React settings page sends and receives them (JSON body of PUT
+ * /api/settings).
  */
 public class ShopSettingsForm {
 

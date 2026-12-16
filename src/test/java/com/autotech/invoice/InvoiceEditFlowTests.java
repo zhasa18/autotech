@@ -1,17 +1,17 @@
 package com.autotech.invoice;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import com.autotech.TestcontainersConfiguration;
@@ -23,8 +23,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.ResultActions;
+import tools.jackson.databind.json.JsonMapper;
 
 // Not @Transactional: each request must commit for real, as it does in production, so
 // that a second request sees what the first one wrote.
@@ -32,6 +34,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @SpringBootTest
 @AutoConfigureMockMvc
 class InvoiceEditFlowTests {
+
+	private static final JsonMapper JSON = JsonMapper.builder().build();
 
 	private final MockMvc mockMvc;
 
@@ -58,78 +62,54 @@ class InvoiceEditFlowTests {
 		customerRepository.deleteAll();
 	}
 
-	private static MockHttpServletRequestBuilder form(String path, Map<String, String> params) {
-		var request = post(path).with(user("staff")).with(csrf());
-		params.forEach(request::param);
-		return request;
+	private static Map<String, Object> line(String type, String description, String quantity, String unitPrice) {
+		var line = new LinkedHashMap<String, Object>();
+		line.put("type", type);
+		line.put("description", description);
+		line.put("quantity", quantity);
+		line.put("unitPrice", unitPrice);
+		return line;
 	}
 
-	private static Map<String, String> twoLineInvoice(String customerName) {
-		var params = new LinkedHashMap<String, String>();
-		params.put("customerName", customerName);
-		params.put("vehicleMake", "Honda");
-		params.put("vehicleModel", "Accord");
-		params.put("invoiceDate", "2026-03-10");
-		params.put("amountPaid", "20.00");
-		params.put("lineItems[0].type", "PART");
-		params.put("lineItems[0].description", "Front bumper cover");
-		params.put("lineItems[0].quantity", "2");
-		params.put("lineItems[0].unitPrice", "45.50");
-		params.put("lineItems[1].type", "LABOR");
-		params.put("lineItems[1].description", "Body work");
-		params.put("lineItems[1].quantity", "1");
-		params.put("lineItems[1].unitPrice", "85.00");
-		return params;
+	private static Map<String, Object> twoLineInvoice(String customerName) {
+		var invoice = new LinkedHashMap<String, Object>();
+		invoice.put("customerName", customerName);
+		invoice.put("vehicleMake", "Honda");
+		invoice.put("vehicleModel", "Accord");
+		invoice.put("invoiceDate", "2026-03-10");
+		invoice.put("amountPaid", "20.00");
+		invoice.put("lineItems", new ArrayList<>(
+				List.of(line("PART", "Front bumper cover", "2", "45.50"), line("LABOR", "Body work", "1", "85.00"))));
+		return invoice;
+	}
+
+	@SuppressWarnings("unchecked")
+	private static List<Map<String, Object>> lines(Map<String, Object> invoice) {
+		return (List<Map<String, Object>>) invoice.get("lineItems");
 	}
 
 	private long createInvoice(String customerName) throws Exception {
-		var location = mockMvc.perform(form("/invoices", twoLineInvoice(customerName)))
-			.andExpect(status().is3xxRedirection())
-			.andReturn()
-			.getResponse()
-			.getRedirectedUrl();
-		return Long.parseLong(location.substring(location.lastIndexOf('/') + 1));
-	}
-
-	private String page(String path) throws Exception {
-		return mockMvc.perform(get(path).with(user("staff")))
-			.andExpect(status().isOk())
+		var body = mockMvc
+			.perform(post("/api/invoices").with(user("staff"))
+				.with(csrf())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(JSON.writeValueAsString(twoLineInvoice(customerName))))
+			.andExpect(status().isCreated())
 			.andReturn()
 			.getResponse()
 			.getContentAsString();
+		return JSON.readTree(body).get("id").asLong();
 	}
 
-	@Test
-	void editingAnInvoiceChangesItInPlaceWithoutCreatingADuplicate() throws Exception {
-		long id = createInvoice("Jordan Example");
-		long countBefore = invoiceRepository.count();
+	private ResultActions update(long id, Map<String, Object> invoice) throws Exception {
+		return mockMvc.perform(put("/api/invoices/" + id).with(user("staff"))
+			.with(csrf())
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(JSON.writeValueAsString(invoice)));
+	}
 
-		mockMvc.perform(get("/invoices/" + id + "/edit").with(user("staff")))
-			.andExpect(status().isOk())
-			.andExpect(content().string(containsString("value=\"Jordan Example\"")))
-			.andExpect(content().string(containsString("value=\"45.50\"")))
-			.andExpect(content().string(containsString("value=\"85.00\"")))
-			.andExpect(content().string(containsString("value=\"20.00\"")))
-			.andExpect(content().string(containsString("name=\"_csrf\"")))
-			.andExpect(content().string(containsString("action=\"/invoices/" + id + "\"")));
-
-		var edited = twoLineInvoice("Casey Sample");
-		edited.put("lineItems[0].unitPrice", "50.00");
-		edited.put("amountPaid", "10.00");
-		edited.keySet().removeIf(name -> name.startsWith("lineItems[1]"));
-		mockMvc.perform(form("/invoices/" + id, edited))
-			.andExpect(status().is3xxRedirection())
-			.andExpect(redirectedUrl("/invoices/" + id));
-
-		assertThat(invoiceRepository.count()).isEqualTo(countBefore);
-		var html = page("/invoices/" + id);
-		assertThat(html).contains("Casey Sample")
-			.doesNotContain("Jordan Example")
-			.doesNotContain("Body work")
-			.contains("Front bumper cover")
-			.contains("$100.00")
-			.contains("$10.00")
-			.contains("$90.00");
+	private ResultActions show(long id) throws Exception {
+		return mockMvc.perform(get("/api/invoices/" + id).with(user("staff"))).andExpect(status().isOk());
 	}
 
 	private int savedLineCount(long id) {
@@ -137,67 +117,86 @@ class InvoiceEditFlowTests {
 	}
 
 	@Test
+	void editingAnInvoiceChangesItInPlaceWithoutCreatingADuplicate() throws Exception {
+		long id = createInvoice("Jordan Example");
+		long countBefore = invoiceRepository.count();
+
+		mockMvc.perform(get("/api/invoices/" + id + "/form").with(user("staff")))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.form.customerName").value("Jordan Example"))
+			.andExpect(jsonPath("$.form.lineItems[0].unitPrice").value(45.5))
+			.andExpect(jsonPath("$.form.lineItems[1].unitPrice").value(85.0))
+			.andExpect(jsonPath("$.form.amountPaid").value(20.0));
+
+		var edited = twoLineInvoice("Casey Sample");
+		lines(edited).get(0).put("unitPrice", "50.00");
+		lines(edited).remove(1);
+		edited.put("amountPaid", "10.00");
+		update(id, edited).andExpect(status().isNoContent());
+
+		assertThat(invoiceRepository.count()).isEqualTo(countBefore);
+		show(id).andExpect(jsonPath("$.customerName").value("Casey Sample"))
+			.andExpect(jsonPath("$.lineItems.length()").value(1))
+			.andExpect(jsonPath("$.lineItems[0].description").value("Front bumper cover"))
+			.andExpect(jsonPath("$.totals.totalCents").value(10000))
+			.andExpect(jsonPath("$.totals.amountPaidCents").value(1000))
+			.andExpect(jsonPath("$.totals.balanceCents").value(9000));
+	}
+
+	@Test
 	void editCanGrowAnInvoiceToThreeLinesAndShrinkItBackToOne() throws Exception {
 		long id = createInvoice("Jordan Example");
 
 		var grown = twoLineInvoice("Jordan Example");
-		grown.put("lineItems[2].type", "PART");
-		grown.put("lineItems[2].description", "Touch-up paint");
-		grown.put("lineItems[2].quantity", "3");
-		grown.put("lineItems[2].unitPrice", "10.00");
-		mockMvc.perform(form("/invoices/" + id, grown)).andExpect(status().is3xxRedirection());
+		lines(grown).add(line("PART", "Touch-up paint", "3", "10.00"));
+		update(id, grown).andExpect(status().isNoContent());
 
 		assertThat(savedLineCount(id)).isEqualTo(3);
-		assertThat(page("/invoices/" + id)).contains("Front bumper cover")
-			.contains("Body work")
-			.contains("Touch-up paint")
-			.contains("$206.00")
-			.contains("$186.00");
+		show(id).andExpect(jsonPath("$.lineItems[2].description").value("Touch-up paint"))
+			.andExpect(jsonPath("$.totals.totalCents").value(20600))
+			.andExpect(jsonPath("$.totals.balanceCents").value(18600));
 
 		var shrunk = twoLineInvoice("Jordan Example");
-		shrunk.keySet().removeIf(name -> name.startsWith("lineItems[1]"));
-		mockMvc.perform(form("/invoices/" + id, shrunk)).andExpect(status().is3xxRedirection());
+		lines(shrunk).remove(1);
+		update(id, shrunk).andExpect(status().isNoContent());
 
 		assertThat(savedLineCount(id)).isEqualTo(1);
-		assertThat(page("/invoices/" + id)).contains("Front bumper cover")
-			.doesNotContain("Body work")
-			.doesNotContain("Touch-up paint")
-			.contains("$91.00")
-			.contains("$71.00");
+		show(id).andExpect(jsonPath("$.totals.totalCents").value(9100))
+			.andExpect(jsonPath("$.totals.balanceCents").value(7100));
 		assertThat(invoiceRepository.count()).isEqualTo(1);
 	}
 
 	@Test
 	void editCanRemoveTheVehicleAndThenAddItBack() throws Exception {
 		long id = createInvoice("Jordan Example");
-		assertThat(page("/invoices/" + id)).contains("Honda");
+		show(id).andExpect(jsonPath("$.vehicleMake").value("Honda"));
 
 		var withoutVehicle = twoLineInvoice("Jordan Example");
 		withoutVehicle.put("vehicleMake", "");
 		withoutVehicle.put("vehicleModel", "");
-		mockMvc.perform(form("/invoices/" + id, withoutVehicle)).andExpect(status().is3xxRedirection());
+		update(id, withoutVehicle).andExpect(status().isNoContent());
 
-		assertThat(page("/invoices/" + id)).doesNotContain("Honda").doesNotContain("Accord");
+		show(id).andExpect(jsonPath("$.vehicleMake").doesNotExist())
+			.andExpect(jsonPath("$.vehicleModel").doesNotExist());
 
 		var withVehicle = twoLineInvoice("Jordan Example");
 		withVehicle.put("vehicleMake", "Toyota");
 		withVehicle.put("vehicleModel", "Camry");
-		mockMvc.perform(form("/invoices/" + id, withVehicle)).andExpect(status().is3xxRedirection());
+		update(id, withVehicle).andExpect(status().isNoContent());
 
-		assertThat(page("/invoices/" + id)).contains("Toyota").contains("Camry");
+		show(id).andExpect(jsonPath("$.vehicleMake").value("Toyota"))
+			.andExpect(jsonPath("$.vehicleModel").value("Camry"));
 		assertThat(invoiceRepository.count()).isEqualTo(1);
 	}
 
 	@Test
-	void invalidEditIsRedisplayedAndLeavesTheSavedInvoiceUntouched() throws Exception {
+	void invalidEditLeavesTheSavedInvoiceUntouched() throws Exception {
 		long id = createInvoice("Jordan Example");
 
-		var invalid = twoLineInvoice(" ");
-		mockMvc.perform(form("/invoices/" + id, invalid))
-			.andExpect(status().isOk())
-			.andExpect(content().string(containsString("action=\"/invoices/" + id + "\"")));
+		update(id, twoLineInvoice(" ")).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.errors.customerName").exists());
 
-		assertThat(page("/invoices/" + id)).contains("Jordan Example");
+		show(id).andExpect(jsonPath("$.customerName").value("Jordan Example"));
 	}
 
 	@Test
@@ -205,32 +204,30 @@ class InvoiceEditFlowTests {
 		long older = createInvoice("Older Customer");
 		long newer = createInvoice("Newer Customer");
 
-		var html = page("/invoices");
-
-		assertThat(html).contains("href=\"/invoices/" + older + "/edit\"")
-			.contains("href=\"/invoices/" + newer + "/print\"");
-		assertThat(html.indexOf("Newer Customer")).isPositive().isLessThan(html.indexOf("Older Customer"));
-		assertThat(html).contains("Honda Accord").contains("$176.00").contains("$156.00");
+		mockMvc.perform(get("/api/invoices").with(user("staff")))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.content[0].id").value(newer))
+			.andExpect(jsonPath("$.content[1].id").value(older))
+			.andExpect(jsonPath("$.content[0].vehicleDescription").value("Honda Accord"))
+			.andExpect(jsonPath("$.content[0].totalCents").value(17600))
+			.andExpect(jsonPath("$.content[0].balanceCents").value(15600));
 	}
 
 	@Test
-	void unknownInvoiceShowsTheFriendlyPageWithoutAStackTrace() throws Exception {
-		var html = mockMvc.perform(get("/invoices/999999").with(user("staff")))
+	void unknownInvoiceIsNotFoundWithoutAStackTrace() throws Exception {
+		var body = mockMvc.perform(get("/api/invoices/999999").with(user("staff")))
 			.andExpect(status().isNotFound())
-			.andExpect(content().string(containsString("Page not found")))
-			.andExpect(content().string(not(containsString("Exception"))))
-			.andExpect(content().string(not(containsString("at com."))))
 			.andReturn()
 			.getResponse()
 			.getContentAsString();
 
-		assertThat(html).contains("href=\"/invoices\"");
+		assertThat(body).doesNotContain("Exception").doesNotContain("at com.");
 	}
 
 	@Test
 	void editingAnUnknownInvoiceIsNotFound() throws Exception {
-		mockMvc.perform(get("/invoices/999999/edit").with(user("staff"))).andExpect(status().isNotFound());
-		mockMvc.perform(form("/invoices/999999", twoLineInvoice("Jordan Example"))).andExpect(status().isNotFound());
+		mockMvc.perform(get("/api/invoices/999999/form").with(user("staff"))).andExpect(status().isNotFound());
+		update(999999, twoLineInvoice("Jordan Example")).andExpect(status().isNotFound());
 	}
 
 }

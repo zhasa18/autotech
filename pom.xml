@@ -32,6 +32,8 @@
 		<maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
 		<checkstyle-engine.version>10.26.1</checkstyle-engine.version>
 		<frontend-maven-plugin.version>2.0.2</frontend-maven-plugin.version>
+		<skipTests>false</skipTests>
+		<jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
 		<node.version>v26.13.0</node.version>
 	</properties>
 	<dependencies>
@@ -57,10 +59,6 @@
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-thymeleaf</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-validation</artifactId>
 		</dependency>
 		<dependency>
@@ -70,10 +68,6 @@
 		<dependency>
 			<groupId>org.flywaydb</groupId>
 			<artifactId>flyway-database-postgresql</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>org.thymeleaf.extras</groupId>
-			<artifactId>thymeleaf-extras-springsecurity6</artifactId>
 		</dependency>
 
 		<dependency>
@@ -110,11 +104,6 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-security-test</artifactId>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-thymeleaf-test</artifactId>
 			<scope>test</scope>
 		</dependency>
 		<dependency>
@@ -192,6 +181,28 @@
 				</executions>
 			</plugin>
 			<plugin>
+				<!-- Measures which Java code the tests run. After ./mvnw verify, open
+				     target/site/jacoco/index.html for the coverage report. -->
+				<groupId>org.jacoco</groupId>
+				<artifactId>jacoco-maven-plugin</artifactId>
+				<version>${jacoco-maven-plugin.version}</version>
+				<executions>
+					<execution>
+						<id>prepare-agent</id>
+						<goals>
+							<goal>prepare-agent</goal>
+						</goals>
+					</execution>
+					<execution>
+						<id>report</id>
+						<phase>verify</phase>
+						<goals>
+							<goal>report</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
 				<groupId>com.github.eirslett</groupId>
 				<artifactId>frontend-maven-plugin</artifactId>
 				<version>${frontend-maven-plugin.version}</version>
@@ -216,12 +227,24 @@
 						</configuration>
 					</execution>
 					<execution>
-						<id>build-css</id>
+						<id>build-frontend</id>
 						<goals>
 							<goal>npm</goal>
 						</goals>
 						<configuration>
-							<arguments>run build:css</arguments>
+							<!-- Type-checks and bundles the React app into target/classes/static. -->
+							<arguments>run build</arguments>
+						</configuration>
+					</execution>
+					<execution>
+						<id>test-frontend</id>
+						<phase>test</phase>
+						<goals>
+							<goal>npm</goal>
+						</goals>
+						<configuration>
+							<arguments>test</arguments>
+							<skip>${skipTests}</skip>
 						</configuration>
 					</execution>
 				</executions>

@@ -40,3 +40,9 @@ paper-invoice*.png
 
 ### Frontend ###
 node_modules/
+
+### Secrets ###
+.env
+.env.*
+*.pem
+*.key

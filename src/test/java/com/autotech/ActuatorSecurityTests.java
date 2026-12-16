@@ -36,8 +36,8 @@ class ActuatorSecurityTests {
 	}
 
 	@Test
-	void otherPathsRequireLogin() {
-		restTestClient.get().uri("/").exchange().expectStatus().isUnauthorized();
+	void apiRequiresLogin() {
+		restTestClient.get().uri("/api/invoices").exchange().expectStatus().isUnauthorized();
 	}
 
 }

@@ -19,9 +19,9 @@ import jakarta.validation.constraints.Size;
 import org.springframework.format.annotation.DateTimeFormat;
 
 /**
- * Form-backing object for the invoice page. Mutable on purpose: with setter binding a
- * value that fails type conversion is left null and reported as a field error, so the
- * page can be redisplayed with everything else the user typed.
+ * The invoice as the React form sends and receives it (JSON body of POST and PUT
+ * /api/invoices). Validated with Bean Validation; failures go back to the form as
+ * per-field errors.
  */
 public class InvoiceForm {
 
@@ -74,6 +74,7 @@ public class InvoiceForm {
 
 	@Valid
 	@NotEmpty(message = "Add at least one line item")
+	@Size(max = 100, message = "An invoice can have at most 100 line items")
 	private List<LineItemForm> lineItems = new ArrayList<>();
 
 	public InvoiceForm() {
@@ -97,17 +98,6 @@ public class InvoiceForm {
 
 	public void addLine() {
 		lineItems.add(LineItemForm.blank());
-	}
-
-	public void removeLine(int index) {
-		if (index < 0 || index >= lineItems.size()) {
-			return;
-		}
-		lineItems.remove(index);
-		// Keep one empty row so the user always has somewhere to type.
-		if (lineItems.isEmpty()) {
-			addLine();
-		}
 	}
 
 	public String getCustomerName() {
