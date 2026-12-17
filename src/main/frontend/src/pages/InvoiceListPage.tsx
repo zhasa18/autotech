@@ -1,6 +1,5 @@
 import { Link, useSearchParams } from 'react-router';
-import { useAuth } from '../auth';
-import { card, LoadError, primaryButton, quietLink, useTitle } from '../components/ui';
+import { card, LoadError, primaryButton, useTitle } from '../components/ui';
 import { formatDate, formatMoney } from '../money';
 import type { InvoiceSummary, Page } from '../types';
 import { useApi } from '../useApi';
@@ -10,7 +9,6 @@ export default function InvoiceListPage() {
 	const [params] = useSearchParams();
 	const requested = Math.max(Number(params.get('page')) || 0, 0);
 	const { data, error } = useApi<Page<InvoiceSummary>>(`/api/invoices?page=${requested}`);
-	const { signOut } = useAuth();
 
 	if (error) {
 		return <LoadError error={error} />;
@@ -20,11 +18,7 @@ export default function InvoiceListPage() {
 		<main className="mx-auto max-w-5xl px-4 py-8">
 			<div className="mb-6 flex flex-wrap items-center justify-between gap-2">
 				<h1 className="text-2xl font-semibold tracking-tight">Invoices</h1>
-				<div className="flex items-center gap-4">
-					<Link to="/settings" className={quietLink}>Settings</Link>
-					<button type="button" onClick={signOut} className={quietLink}>Sign out</button>
-					<Link to="/invoices/new" className={primaryButton}>New invoice</Link>
-				</div>
+				<Link to="/invoices/new" className={primaryButton}>New invoice</Link>
 			</div>
 
 			{data && data.totalElements === 0 && (

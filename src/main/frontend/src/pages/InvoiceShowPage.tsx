@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router';
 import { ApiError } from '../api';
-import { card, LoadError, NotFoundPage, primaryButton, quietLink, secondaryButton, useTitle } from '../components/ui';
+import { card, LoadError, NotFoundPage, primaryButton, secondaryButton, useTitle } from '../components/ui';
 import { formatDate, formatMiles, formatMoney } from '../money';
 import type { InvoiceView } from '../types';
 import { useApi } from '../useApi';
@@ -123,8 +123,6 @@ export default function InvoiceShowPage() {
 				<Link to="/invoices/new" className={primaryButton}>New invoice</Link>
 				<Link to={`/invoices/${invoice.id}/print`} className={secondaryButton}>Print</Link>
 				<Link to={`/invoices/${invoice.id}/edit`} className={secondaryButton}>Edit</Link>
-				<Link to="/invoices" className={quietLink + ' ml-auto'}>All invoices</Link>
-				<Link to="/settings" className={quietLink}>Settings</Link>
 			</p>
 		</main>
 	);

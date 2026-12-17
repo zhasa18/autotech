@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
 import { api, ApiError } from '../api';
-import { Alert, LoadError, primaryButton, quietLink, TextField, useTitle } from '../components/ui';
+import { Alert, LoadError, primaryButton, TextField, useTitle } from '../components/ui';
 import type { ShopSettingsForm } from '../types';
 import { useApi } from '../useApi';
 
@@ -57,13 +56,7 @@ export default function SettingsPage() {
 
 	return (
 		<main className="mx-auto max-w-2xl px-4 py-8">
-			<div className="mb-6 flex items-baseline justify-between">
-				<h1 className="text-2xl font-semibold tracking-tight">Shop settings</h1>
-				<div className="flex gap-4">
-					<Link to="/invoices" className={quietLink}>All invoices</Link>
-					<Link to="/invoices/new" className={quietLink}>New invoice</Link>
-				</div>
-			</div>
+			<h1 className="mb-6 text-2xl font-semibold tracking-tight">Shop settings</h1>
 
 			<form onSubmit={save} noValidate className="space-y-6">
 				<div ref={bannerRef} className="empty:hidden">

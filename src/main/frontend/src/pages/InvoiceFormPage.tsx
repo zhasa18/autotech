@@ -11,7 +11,6 @@ import {
 	errorProps,
 	inputClass,
 	primaryButton,
-	quietLink,
 	useTitle,
 } from '../components/ui';
 import {
@@ -128,13 +127,7 @@ export default function InvoiceFormPage() {
 
 	return (
 		<main className="mx-auto max-w-5xl px-4 py-8">
-			<div className="mb-6 flex items-baseline justify-between">
-				<h1 className="text-2xl font-semibold tracking-tight">{heading}</h1>
-				<div className="flex gap-4">
-					<Link to="/invoices" className={quietLink}>All invoices</Link>
-					<Link to="/settings" className={quietLink}>Settings</Link>
-				</div>
-			</div>
+			<h1 className="mb-6 text-2xl font-semibold tracking-tight">{heading}</h1>
 
 			<form onSubmit={save} noValidate className="space-y-6">
 				<div ref={alertRef} className="empty:hidden">
