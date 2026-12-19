@@ -1,5 +1,11 @@
 /* Scan only the React app (src/main/frontend) for class names, not the Java sources. */
 @import "tailwindcss" source("../");
+/* Inter is bundled with the app, so pages don't call out to a font CDN. */
+@import "@fontsource-variable/inter";
+
+@theme {
+	--font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+}
 
 /* Tailwind has no utility for @page, so the paper size and margin are set here. */
 @page {
