@@ -1,13 +1,13 @@
+import { ChevronLeft, Printer } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 import { ApiError } from '../api';
-import { LoadError, NotFoundPage, useTitle } from '../components/ui';
+import { LoadError, NotFoundPage, primaryButton, useTitle } from '../components/ui';
 import { formatDate, formatMiles, formatMoney } from '../money';
 import type { PrintResponse } from '../types';
 import { useApi } from '../useApi';
 
-const sectionHeading = 'bg-[#1f3864] px-2 py-1 text-xs font-semibold uppercase tracking-wide text-white';
-const sectionBody = 'grid grid-cols-2 gap-x-4 bg-[#f3f6fb] px-2 py-1';
-const printLink = 'text-sm font-semibold text-slate-700 underline hover:text-slate-900';
+const label = 'text-[10px] font-semibold uppercase tracking-wider text-stone-400';
+const printLink = 'inline-flex items-center gap-1 text-sm font-medium text-stone-600 hover:text-stone-900 hover:underline';
 
 /** Letter-size printable invoice. The server splits the line items into pages (PrintLayout.java). */
 export default function InvoicePrintPage() {
@@ -27,132 +27,144 @@ export default function InvoicePrintPage() {
 
 	const { invoice, pages, shop } = data;
 	const { totals } = invoice;
+	const vehicleName = [invoice.vehicleYear, invoice.vehicleMake, invoice.vehicleModel].filter((v) => v !== null).join(' ');
+	const vehicleDetails = [invoice.vehiclePlate && `Plate ${invoice.vehiclePlate}`,
+		invoice.odometer !== null && `${formatMiles(invoice.odometer)} miles`].filter(Boolean).join(' · ');
 
 	return (
-		<div className="min-h-screen bg-slate-200 font-sans text-xs text-slate-900 [print-color-adjust:exact] [-webkit-print-color-adjust:exact] print:bg-white">
-			<div className="mx-auto max-w-[7.5in] px-2 py-4 print:p-0">
+		<div className="min-h-screen bg-stone-200 text-xs text-stone-900 [print-color-adjust:exact] [-webkit-print-color-adjust:exact] print:bg-white">
+			<div className="mx-auto max-w-[8.5in] px-2 py-6 print:max-w-none print:p-0">
 				{!shop.configured && (
-					<div role="status" className="mb-4 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 print:hidden">
+					<div role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 print:hidden">
 						Shop details aren't set up yet. <Link to="/settings" className="font-semibold underline">Add them in Settings.</Link>
 					</div>
 				)}
-				<div className="mb-4 flex items-center justify-between print:hidden">
+				<div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
 					<div className="flex gap-4">
-						<Link to={`/invoices/${invoice.id}`} className={printLink}>Back to invoice</Link>
+						<Link to={`/invoices/${invoice.id}`} className={printLink}><ChevronLeft aria-hidden="true" className="size-4" /> Back to invoice</Link>
 						<Link to="/invoices" className={printLink}>All invoices</Link>
 						<Link to="/settings" className={printLink}>Settings</Link>
 					</div>
-					<button type="button" onClick={() => window.print()} className="rounded-md bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">
-						Print
+					<button type="button" onClick={() => window.print()} className={primaryButton}>
+						<Printer aria-hidden="true" className="size-4" /> Print
 					</button>
 				</div>
 
 				{pages.map((page) => (
-					<section key={page.pageNumber} className={'mb-6 bg-white p-4 shadow-md print:mb-0 print:p-0 print:shadow-none' + (page.last ? '' : ' break-after-page')}>
+					<section key={page.pageNumber}
+						className={'mb-6 flex min-h-[11in] flex-col bg-white p-[0.6in] shadow-2xl print:mb-0 print:min-h-0 print:p-0 print:shadow-none' + (page.last ? '' : ' break-after-page')}>
 						{page.first ? (
 							<div>
-								{shop.configured && (
-									<h1 className="mb-3 text-center text-sm font-semibold text-slate-600">
-										{shop.tagline ? `${shop.name} | ${shop.tagline}` : shop.name}
-									</h1>
-								)}
-
-								<h2 className={sectionHeading}>Shop information</h2>
-								<div className={sectionBody}>
-									<p><span className="text-slate-700">Shop name:</span> <span className="font-semibold">{shop.name}</span></p>
-									<p><span className="text-slate-700">Phone:</span> <span>{shop.phone}</span></p>
-									<p className="col-span-2"><span className="text-slate-700">Address:</span> <span>{shop.address}</span></p>
+								<div className="flex items-start justify-between gap-6">
+									<div>
+										{shop.configured && (
+											<>
+												<h1 className="text-lg font-bold tracking-tight">{shop.name}</h1>
+												{shop.tagline && <p className="text-stone-500">{shop.tagline}</p>}
+											</>
+										)}
+									</div>
+									<div className="text-right">
+										<p className="text-3xl font-extrabold tracking-tight">INVOICE</p>
+										<p className="mt-1 text-sm font-semibold text-orange-700">{invoice.formattedNumber}</p>
+									</div>
+								</div>
+								<div className="mt-3 flex justify-between gap-6 border-b-2 border-stone-900 pb-4 text-stone-600">
+									<span>{shop.address}</span>
+									<span>{shop.phone}</span>
 								</div>
 
-								<h2 className={sectionHeading}>Customer information</h2>
-								<div className={sectionBody}>
-									<p><span className="text-slate-700">Customer name:</span> <span>{invoice.customerName}</span></p>
-									<p><span className="text-slate-700">Phone:</span> <span>{invoice.customerPhone}</span></p>
-									<p className="col-span-2"><span className="text-slate-700">Address:</span> <span>{invoice.customerAddress}</span></p>
-								</div>
-
-								<h2 className={sectionHeading}>Vehicle information</h2>
-								<div className={sectionBody}>
-									<p>
-										<span className="text-slate-700">Year / Make / Model:</span>{' '}
-										{[invoice.vehicleYear, invoice.vehicleMake, invoice.vehicleModel].filter((v) => v !== null).join(' ')}
-									</p>
-									<p><span className="text-slate-700">License plate:</span> <span>{invoice.vehiclePlate}</span></p>
-									<p className="col-span-2"><span className="text-slate-700">VIN:</span> <span>{invoice.vehicleVin}</span></p>
-								</div>
-
-								<div className="grid grid-cols-3 gap-x-4 px-2 py-2">
-									<p><span className="text-slate-700">Invoice #:</span> <span className="font-semibold">{invoice.formattedNumber}</span></p>
-									<p><span className="text-slate-700">Invoice date:</span> <span>{formatDate(invoice.invoiceDate)}</span></p>
-									<p><span className="text-slate-700">Odometer:</span> <span className="tabular-nums">{invoice.odometer === null ? '' : formatMiles(invoice.odometer)}</span></p>
+								<div className="mt-6 grid grid-cols-3 gap-6">
+									<div>
+										<h2 className={label}>Billed to</h2>
+										<p className="mt-1.5 font-semibold">{invoice.customerName}</p>
+										{invoice.customerAddress && <p className="text-stone-600">{invoice.customerAddress}</p>}
+										{invoice.customerPhone && <p className="text-stone-600">{invoice.customerPhone}</p>}
+									</div>
+									<div>
+										<h2 className={label}>Vehicle</h2>
+										<p className="mt-1.5 font-semibold">{vehicleName}</p>
+										{vehicleDetails && <p className="text-stone-600">{vehicleDetails}</p>}
+										{invoice.vehicleVin && <p className="font-mono text-[11px] text-stone-600">VIN {invoice.vehicleVin}</p>}
+									</div>
+									<div className="text-right">
+										<h2 className={label}>Invoice date</h2>
+										<p className="mt-1.5 font-semibold">{formatDate(invoice.invoiceDate)}</p>
+										<h2 className={label + ' mt-2'}>Payment method</h2>
+										<p className="font-semibold">{invoice.paymentMethodLabel ?? 'Not paid yet'}</p>
+									</div>
 								</div>
 							</div>
 						) : (
-							<p className="mb-3 text-center text-sm font-semibold text-slate-600">
+							<p className="mb-3 text-center text-sm font-semibold text-stone-600">
 								{(shop.configured ? `${shop.name} — ` : '') + `${invoice.formattedNumber} (continued) — Page ${page.pageNumber} of ${page.pageCount}`}
 							</p>
 						)}
 
-						<table className="w-full table-fixed border-collapse text-left">
+						<table className="mt-8 w-full table-fixed text-left">
 							<thead>
-								<tr className="bg-[#1f3864] text-white">
-									<th scope="col" className="w-[5%] whitespace-nowrap px-2 py-1.5 text-center font-semibold">#</th>
-									<th scope="col" className="px-2 py-1.5 font-semibold">Description / Service</th>
-									<th scope="col" className="w-[11%] whitespace-nowrap px-2 py-1.5 text-right font-semibold">Qty / Hours</th>
-									<th scope="col" className="w-[13%] whitespace-nowrap px-2 py-1.5 text-right font-semibold">Unit Price ($)</th>
-									<th scope="col" className="w-[13%] whitespace-nowrap px-2 py-1.5 text-right font-semibold">Line Total ($)</th>
-									<th scope="col" className="w-[24%] px-2 py-1.5 font-semibold">Notes</th>
+								<tr className="border-b border-stone-300 text-[10px] uppercase tracking-wider text-stone-500">
+									<th scope="col" className="w-[5%] py-2 font-semibold">#</th>
+									<th scope="col" className="font-semibold">Description</th>
+									<th scope="col" className="w-[9%] font-semibold">Type</th>
+									<th scope="col" className="w-[10%] text-right font-semibold">Qty / hrs</th>
+									<th scope="col" className="w-[13%] text-right font-semibold">Unit price</th>
+									<th scope="col" className="w-[14%] text-right font-semibold">Amount</th>
 								</tr>
 							</thead>
 							<tbody>
-								{page.rows.map(({ number, item }) => (
-									<tr key={number} className={'h-8 border-b border-slate-300' + (number % 2 === 1 ? ' bg-[#eef2f8]' : '')}>
-										<td className="px-2 text-center tabular-nums">{number}</td>
-										<td className="px-2">{item?.description}</td>
-										<td className="px-2 text-right tabular-nums">{item?.quantity}</td>
-										<td className="px-2 text-right tabular-nums">{item && formatMoney(item.unitPriceCents)}</td>
-										<td className="px-2 text-right tabular-nums">{item && formatMoney(item.lineTotalCents)}</td>
-										<td className="px-2">{item?.notes}</td>
+								{page.rows.flatMap(({ number, item }) => item ? [(
+									<tr key={number} className="break-inside-avoid border-b border-stone-100">
+										<td className="py-2.5 align-top tabular-nums text-stone-400">{number}</td>
+										<td className="py-2.5 pr-2 align-top">
+											<span className="font-medium">{item.description}</span>
+											{item.notes && <span className="block text-[11px] text-stone-500">{item.notes}</span>}
+										</td>
+										<td className="py-2.5 align-top text-stone-600">{item.typeLabel}</td>
+										<td className="py-2.5 text-right align-top tabular-nums">{item.quantity}</td>
+										<td className="py-2.5 text-right align-top tabular-nums">{formatMoney(item.unitPriceCents)}</td>
+										<td className="py-2.5 text-right align-top font-medium tabular-nums">{formatMoney(item.lineTotalCents)}</td>
 									</tr>
-								))}
+								)] : [])}
 							</tbody>
 						</table>
 
 						{page.last && (
-							<div>
-								<div className="mt-4 ml-auto w-64">
-									<div className="grid grid-cols-2 border-b border-slate-300 px-2 py-1">
-										<span className="text-right text-slate-700">Parts &amp; labor subtotal:</span>
-										<span className="text-right tabular-nums">{formatMoney(totals.totalCents)}</span>
-									</div>
-									<div className="grid grid-cols-2 border-b border-slate-300 px-2 py-1">
-										<span className="text-right text-slate-700">Tax rate:</span>
-										<span className="text-right"></span>
-									</div>
-									<div className="grid grid-cols-2 border-b border-slate-300 px-2 py-1">
-										<span className="text-right text-slate-700">Sales tax ($):</span>
-										<span className="text-right"></span>
-									</div>
-									<div className="grid grid-cols-2 border-y-4 border-[#1f3864] bg-[#f4b183] px-2 py-1 font-semibold">
-										<span className="text-right">TOTAL DUE:</span>
-										<span className="text-right tabular-nums">{formatMoney(totals.totalCents)}</span>
-									</div>
+							<div className="mt-6 flex justify-between gap-10 break-inside-avoid">
+								<div className="max-w-[3.2in]">
+									{invoice.notes && (
+										<>
+											<h2 className={label}>Notes</h2>
+											<p className="mt-1.5 whitespace-pre-line text-stone-600">{invoice.notes}</p>
+										</>
+									)}
 								</div>
-
-								<h2 className={'mt-4 ' + sectionHeading}>Payment &amp; notes</h2>
-								<div className="grid grid-cols-2 gap-x-4 gap-y-1 bg-[#f3f6fb] px-2 py-1">
-									<p><span className="text-slate-700">Payment method:</span> <span>{invoice.paymentMethodLabel}</span></p>
-									<p><span className="text-slate-700">Amount paid ($):</span> <span className="tabular-nums">{formatMoney(totals.amountPaidCents)}</span></p>
-									<p><span className="text-slate-700">Balance ($):</span> <span className="tabular-nums">{formatMoney(totals.balanceCents)}</span></p>
-									<p className="text-right font-semibold">Thank you for your business!</p>
-									<p className="col-span-2"><span className="text-slate-700">Notes:</span> <span className="whitespace-pre-line">{invoice.notes}</span></p>
-								</div>
+								<dl className="w-[2.8in] shrink-0 space-y-1.5">
+									<div className="flex justify-between"><dt className="text-stone-500">Parts</dt><dd className="tabular-nums">{formatMoney(totals.partsCents)}</dd></div>
+									<div className="flex justify-between"><dt className="text-stone-500">Labor</dt><dd className="tabular-nums">{formatMoney(totals.laborCents)}</dd></div>
+									<div className="flex justify-between"><dt className="text-stone-500">Sales tax</dt><dd></dd></div>
+									<div className="flex justify-between border-t border-stone-200 pt-1.5 font-semibold"><dt>Total</dt><dd className="tabular-nums">{formatMoney(totals.totalCents)}</dd></div>
+									<div className="flex justify-between">
+										<dt className="text-stone-500">Paid{invoice.paymentMethodLabel && ` (${invoice.paymentMethodLabel})`}</dt>
+										<dd className="tabular-nums">{formatMoney(totals.amountPaidCents)}</dd>
+									</div>
+									<div className="mt-3! flex items-center justify-between rounded-lg bg-stone-900 px-3 py-2.5 text-white">
+										<dt className="text-[11px] font-semibold uppercase tracking-wider">Balance due</dt>
+										<dd className="text-lg font-bold tabular-nums">{formatMoney(totals.balanceCents)}</dd>
+									</div>
+								</dl>
 							</div>
 						)}
 
-						{page.pageCount > 1 && (
-							<p className="mt-2 text-right text-slate-600">Page {page.pageNumber} of {page.pageCount}</p>
-						)}
+						<div className="mt-auto flex items-end justify-between gap-6 pt-8">
+							{page.last ? (
+								<div className="text-stone-500">
+									<p className="font-semibold text-stone-800">Thank you for your business!</p>
+									{shop.phone && <p>Questions about this invoice? Call {shop.phone}.</p>}
+								</div>
+							) : <span />}
+							{page.pageCount > 1 && <p className="text-stone-500">Page {page.pageNumber} of {page.pageCount}</p>}
+						</div>
 					</section>
 				))}
 			</div>
