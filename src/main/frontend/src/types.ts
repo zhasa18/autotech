@@ -67,6 +67,7 @@ export interface InvoiceView {
 	vehicleYear: number | null;
 	vehicleMake: string | null;
 	vehicleModel: string | null;
+	vehicleTrim: string | null;
 	vehiclePlate: string | null;
 	vehicleVin: string | null;
 	odometer: number | null;
@@ -119,6 +120,7 @@ export interface InvoiceFormJson {
 	vehicleYear: number | string | null;
 	vehicleMake: string | null;
 	vehicleModel: string | null;
+	vehicleTrim: string | null;
 	vehiclePlate: string | null;
 	vehicleVin: string | null;
 	invoiceDate: string | null;
@@ -127,6 +129,14 @@ export interface InvoiceFormJson {
 	amountPaid: number | string | null;
 	notes: string | null;
 	lineItems: LineItemFormJson[];
+}
+
+/** VinDetails.java */
+export interface VinDetails {
+	year: number | null;
+	make: string | null;
+	model: string | null;
+	trim: string | null;
 }
 
 /** ShopSettingsForm.java */

@@ -11,8 +11,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  */
 public record InvoiceView(long id, Long invoiceNumber, LocalDate invoiceDate, String customerName, String customerPhone,
 		String customerEmail, String customerAddress, Integer vehicleYear, String vehicleMake, String vehicleModel,
-		String vehiclePlate, String vehicleVin, Integer odometer, String paymentMethodLabel, String notes,
-		List<LineItemView> lineItems, InvoiceTotals totals) {
+		String vehicleTrim, String vehiclePlate, String vehicleVin, Integer odometer, String paymentMethodLabel,
+		String notes, List<LineItemView> lineItems, InvoiceTotals totals) {
 
 	@JsonProperty
 	public String formattedNumber() {

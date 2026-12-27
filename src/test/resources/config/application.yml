@@ -1,0 +1,5 @@
+# Added on top of the main application.yml while testing.
+autotech:
+  vehicle-models:
+    # Tests never call the real vPIC service.
+    refresh-enabled: false

@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
 
-/** Loads JSON from the API whenever path changes. */
-export function useApi<T>(path: string) {
-	const [state, setState] = useState<{ path: string; data?: T; error?: unknown }>({ path });
+/** Loads JSON from the API whenever path changes. A null path loads nothing. */
+export function useApi<T>(path: string | null) {
+	const [state, setState] = useState<{ path: string | null; data?: T; error?: unknown }>({ path });
 
 	useEffect(() => {
+		if (path === null) {
+			return;
+		}
 		let current = true;
 		api.get<T>(path).then(
 			(data) => current && setState({ path, data }),

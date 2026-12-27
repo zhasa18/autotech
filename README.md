@@ -16,6 +16,7 @@ Maven builds both: `frontend-maven-plugin` downloads Node, runs `npm ci`, then `
 - `common/SecurityConfig.java`: session login at `POST /api/login`, logout at `POST /api/logout`, CSRF token in the `XSRF-TOKEN` cookie. API calls without a session get 401 and the app shows its sign-in screen.
 - `common/SpaController.java`: returns the React app's `index.html` for page URLs such as `/invoices/42/edit`, so refreshing any page works.
 - `common/ApiExceptionHandler.java`: turns validation failures into `400` responses with an `errors` map from field to message, which the forms show next to each field.
+- `vehicle/VehicleCatalogService.java`: the makes and models offered on the invoice form. Models are stored in the `vehicle_model` table, which starts with a copy of [vPIC](https://vpic.nhtsa.dot.gov/api/), the free US government vehicle database, so the lists work offline. `VehicleModelRefresher.java` adds new models from vPIC once a month. Filling in the car from its VIN calls vPIC directly and needs the internet.
 - `src/main/frontend/src/pages`: one React component per page. `api.ts` wraps `fetch`, `types.ts` mirrors the Java records.
 
 ## Requirements

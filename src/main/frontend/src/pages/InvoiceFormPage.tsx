@@ -16,6 +16,7 @@ import {
 	secondaryButton,
 	useTitle,
 } from '../components/ui';
+import { VehicleFields } from '../components/VehicleFields';
 import {
 	blankLine,
 	MAX_LINE_ITEMS,
@@ -172,11 +173,8 @@ export default function InvoiceFormPage() {
 
 						<Section number={2} title="Vehicle" description="Plate and VIN appear on the printed invoice.">
 							<div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-								<TextField id="vehicleYear" label="Year" inputMode="numeric" value={fields.vehicleYear} onValueChange={set('vehicleYear')} error={errors.vehicleYear} maxLength={4} />
-								<TextField id="vehicleMake" label="Make" value={fields.vehicleMake} onValueChange={set('vehicleMake')} error={errors.vehicleMake} maxLength={50} />
-								<TextField id="vehicleModel" label="Model" value={fields.vehicleModel} onValueChange={set('vehicleModel')} error={errors.vehicleModel} maxLength={50} />
-								<TextField id="vehiclePlate" label="License plate" value={fields.vehiclePlate} onValueChange={set('vehiclePlate')} error={errors.vehiclePlate} maxLength={15} />
-								<TextField id="vehicleVin" label="VIN" className="md:col-span-2" value={fields.vehicleVin} onValueChange={set('vehicleVin')} error={errors.vehicleVin} maxLength={17} />
+								<VehicleFields fields={fields} errors={errors}
+									onChange={(change) => setFields((current) => current && { ...current, ...change(current) })} />
 								<TextField id="odometer" label="Odometer (miles)" inputMode="numeric" value={fields.odometer} onValueChange={set('odometer')} error={errors.odometer} />
 								<TextField id="invoiceDate" label="Invoice date" type="date" value={fields.invoiceDate} onValueChange={set('invoiceDate')} error={errors.invoiceDate} required />
 							</div>

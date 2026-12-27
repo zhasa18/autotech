@@ -357,6 +357,19 @@ class InvoiceServiceTests {
 	}
 
 	@Test
+	void trimIsSavedAndCanBeEdited() {
+		var form = form("Honda", null, null, List.of(part("Bolt", "1", "1.00")));
+		form.setVehicleTrim(" EX-L ");
+		long id = invoiceService.create(form);
+		var edited = savedForm(id);
+		assertThat(edited.getVehicleTrim()).isEqualTo("EX-L");
+
+		edited.setVehicleTrim("Touring");
+
+		assertThat(updateAndReload(id, edited).getVehicle().getTrim()).isEqualTo("Touring");
+	}
+
+	@Test
 	void updateWithBlankVehicleFieldsDetachesTheVehicle() {
 		long id = invoiceService.create(form("Honda", "1HGCM82633A004352", null, List.of(part("Bolt", "1", "1.00"))));
 

@@ -10,6 +10,7 @@ const saved: InvoiceFormJson = {
 	vehicleYear: 2015,
 	vehicleMake: 'Honda',
 	vehicleModel: 'Accord',
+	vehicleTrim: null,
 	vehiclePlate: null,
 	vehicleVin: null,
 	invoiceDate: '2026-03-10',

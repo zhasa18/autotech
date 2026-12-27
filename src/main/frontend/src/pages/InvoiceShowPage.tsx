@@ -21,11 +21,11 @@ export default function InvoiceShowPage() {
 		return null;
 	}
 
-	const hasVehicle = [invoice.vehicleYear, invoice.vehicleMake, invoice.vehicleModel, invoice.vehiclePlate,
+	const hasVehicle = [invoice.vehicleYear, invoice.vehicleMake, invoice.vehicleModel, invoice.vehicleTrim, invoice.vehiclePlate,
 		invoice.vehicleVin].some((value) => value !== null);
 	const { totals } = invoice;
 
-	const vehicleName = [invoice.vehicleYear, invoice.vehicleMake, invoice.vehicleModel].filter((v) => v !== null).join(' ');
+	const vehicleName = [invoice.vehicleYear, invoice.vehicleMake, invoice.vehicleModel, invoice.vehicleTrim].filter((v) => v !== null).join(' ');
 	const paidPercent = totals.totalCents > 0
 		? Math.min(100, Math.max(0, Math.round((totals.amountPaidCents / totals.totalCents) * 100)))
 		: 100;
