@@ -18,7 +18,7 @@ class VehicleTests {
 	void vinShorterThanSeventeenCharactersIsRejected() {
 		var shortVin = VALID_VIN.substring(0, 16);
 
-		assertThatThrownBy(() -> new Vehicle(customer(), 2020, "Honda", "Accord", null, shortVin))
+		assertThatThrownBy(() -> new Vehicle(customer(), 2020, "Honda", "Accord", null, null, shortVin))
 			.isInstanceOf(IllegalArgumentException.class);
 	}
 
@@ -26,29 +26,29 @@ class VehicleTests {
 	void vinLongerThanSeventeenCharactersIsRejected() {
 		var longVin = VALID_VIN + "X";
 
-		assertThatThrownBy(() -> new Vehicle(customer(), 2020, "Honda", "Accord", null, longVin))
+		assertThatThrownBy(() -> new Vehicle(customer(), 2020, "Honda", "Accord", null, null, longVin))
 			.isInstanceOf(IllegalArgumentException.class);
 	}
 
 	@Test
 	void nullVinIsAllowed() {
-		var vehicle = new Vehicle(customer(), 2020, "Honda", "Accord", null, null);
+		var vehicle = new Vehicle(customer(), 2020, "Honda", "Accord", null, null, null);
 
 		assertThat(vehicle.getVin()).isNull();
 	}
 
 	@Test
 	void seventeenCharacterVinIsAccepted() {
-		var vehicle = new Vehicle(customer(), 2020, "Honda", "Accord", null, VALID_VIN);
+		var vehicle = new Vehicle(customer(), 2020, "Honda", "Accord", null, null, VALID_VIN);
 
 		assertThat(vehicle.getVin()).isEqualTo(VALID_VIN);
 	}
 
 	@Test
 	void updateReplacesAllFields() {
-		var vehicle = new Vehicle(customer(), 2020, "Honda", "Accord", "ABC123", null);
+		var vehicle = new Vehicle(customer(), 2020, "Honda", "Accord", null, "ABC123", null);
 
-		vehicle.update(2018, "Toyota", "Camry", null, VALID_VIN);
+		vehicle.update(2018, "Toyota", "Camry", null, null, VALID_VIN);
 
 		assertThat(vehicle.getModelYear()).isEqualTo(2018);
 		assertThat(vehicle.getMake()).isEqualTo("Toyota");
@@ -59,10 +59,10 @@ class VehicleTests {
 
 	@Test
 	void updateWithShortVinIsRejectedAndKeepsTheOldValues() {
-		var vehicle = new Vehicle(customer(), 2020, "Honda", "Accord", null, null);
+		var vehicle = new Vehicle(customer(), 2020, "Honda", "Accord", null, null, null);
 		var shortVin = VALID_VIN.substring(0, 16);
 
-		assertThatThrownBy(() -> vehicle.update(2018, "Toyota", "Camry", null, shortVin))
+		assertThatThrownBy(() -> vehicle.update(2018, "Toyota", "Camry", null, null, shortVin))
 			.isInstanceOf(IllegalArgumentException.class);
 		assertThat(vehicle.getMake()).isEqualTo("Honda");
 		assertThat(vehicle.getVin()).isNull();
@@ -70,16 +70,16 @@ class VehicleTests {
 
 	@Test
 	void updateWithNullVinClearsTheVin() {
-		var vehicle = new Vehicle(customer(), 2020, "Honda", "Accord", null, VALID_VIN);
+		var vehicle = new Vehicle(customer(), 2020, "Honda", "Accord", null, null, VALID_VIN);
 
-		vehicle.update(2020, "Honda", "Accord", null, null);
+		vehicle.update(2020, "Honda", "Accord", null, null, null);
 
 		assertThat(vehicle.getVin()).isNull();
 	}
 
 	@Test
 	void nullCustomerIsRejected() {
-		assertThatThrownBy(() -> new Vehicle(null, 2020, "Honda", "Accord", null, VALID_VIN))
+		assertThatThrownBy(() -> new Vehicle(null, 2020, "Honda", "Accord", null, null, VALID_VIN))
 			.isInstanceOf(NullPointerException.class);
 	}
 

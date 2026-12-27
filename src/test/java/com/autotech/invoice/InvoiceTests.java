@@ -20,7 +20,7 @@ class InvoiceTests {
 	}
 
 	private static Vehicle vehicleOf(Customer owner) {
-		return new Vehicle(owner, 2020, "Honda", "Accord", null, null);
+		return new Vehicle(owner, 2020, "Honda", "Accord", null, null, null);
 	}
 
 	private static Invoice newInvoice() {

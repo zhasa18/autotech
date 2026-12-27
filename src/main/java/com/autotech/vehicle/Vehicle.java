@@ -39,6 +39,9 @@ public class Vehicle {
 	@Column(name = "model", length = 50)
 	private String model;
 
+	@Column(name = "trim_level", length = 50)
+	private String trim;
+
 	@Column(name = "plate", length = 15)
 	private String plate;
 
@@ -56,22 +59,25 @@ public class Vehicle {
 	protected Vehicle() {
 	}
 
-	public Vehicle(Customer customer, Integer modelYear, String make, String model, String plate, String vin) {
+	public Vehicle(Customer customer, Integer modelYear, String make, String model, String trim, String plate,
+			String vin) {
 		this.customer = Objects.requireNonNull(customer, "customer");
 		requireValidVin(vin);
 		this.modelYear = modelYear;
 		this.make = make;
 		this.model = model;
+		this.trim = trim;
 		this.plate = plate;
 		this.vin = vin;
 	}
 
 	// Validates before assigning, so a failed update leaves the vehicle unchanged.
-	public void update(Integer modelYear, String make, String model, String plate, String vin) {
+	public void update(Integer modelYear, String make, String model, String trim, String plate, String vin) {
 		requireValidVin(vin);
 		this.modelYear = modelYear;
 		this.make = make;
 		this.model = model;
+		this.trim = trim;
 		this.plate = plate;
 		this.vin = vin;
 	}
@@ -100,6 +106,10 @@ public class Vehicle {
 
 	public String getModel() {
 		return model;
+	}
+
+	public String getTrim() {
+		return trim;
 	}
 
 	public String getPlate() {

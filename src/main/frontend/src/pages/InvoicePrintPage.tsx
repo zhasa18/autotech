@@ -27,7 +27,7 @@ export default function InvoicePrintPage() {
 
 	const { invoice, pages, shop } = data;
 	const { totals } = invoice;
-	const vehicleName = [invoice.vehicleYear, invoice.vehicleMake, invoice.vehicleModel].filter((v) => v !== null).join(' ');
+	const vehicleName = [invoice.vehicleYear, invoice.vehicleMake, invoice.vehicleModel, invoice.vehicleTrim].filter((v) => v !== null).join(' ');
 	const vehicleDetails = [invoice.vehiclePlate && `Plate ${invoice.vehiclePlate}`,
 		invoice.odometer !== null && `${formatMiles(invoice.odometer)} miles`].filter(Boolean).join(' · ');
 

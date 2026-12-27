@@ -150,7 +150,7 @@ public class InvoiceService {
 	}
 
 	private static String describe(Vehicle vehicle) {
-		var description = Stream.of(vehicle.getModelYear(), vehicle.getMake(), vehicle.getModel())
+		var description = Stream.of(vehicle.getModelYear(), vehicle.getMake(), vehicle.getModel(), vehicle.getTrim())
 			.filter(Objects::nonNull)
 			.map(Object::toString)
 			.collect(Collectors.joining(" "));
@@ -169,6 +169,7 @@ public class InvoiceService {
 			form.setVehicleYear(vehicle.getModelYear());
 			form.setVehicleMake(vehicle.getMake());
 			form.setVehicleModel(vehicle.getModel());
+			form.setVehicleTrim(vehicle.getTrim());
 			form.setVehiclePlate(vehicle.getPlate());
 			form.setVehicleVin(vehicle.getVin());
 		}
@@ -212,13 +213,13 @@ public class InvoiceService {
 		return new InvoiceView(invoice.getId(), invoice.getInvoiceNumber(), invoice.getInvoiceDate(),
 				customer.getName(), customer.getPhone(), customer.getEmail(), customer.getAddress(),
 				vehicle == null ? null : vehicle.getModelYear(), vehicle == null ? null : vehicle.getMake(),
-				vehicle == null ? null : vehicle.getModel(), vehicle == null ? null : vehicle.getPlate(),
-				vehicle == null ? null : vehicle.getVin(), invoice.getOdometer(), paymentLabel, invoice.getNotes(),
-				lines, invoice.totals());
+				vehicle == null ? null : vehicle.getModel(), vehicle == null ? null : vehicle.getTrim(),
+				vehicle == null ? null : vehicle.getPlate(), vehicle == null ? null : vehicle.getVin(),
+				invoice.getOdometer(), paymentLabel, invoice.getNotes(), lines, invoice.totals());
 	}
 
 	// Form vehicle fields after trimming and blank-to-null, shared by create and update.
-	private record VehicleFields(Integer year, String make, String model, String plate, String vin) {
+	private record VehicleFields(Integer year, String make, String model, String trim, String plate, String vin) {
 
 		static VehicleFields from(InvoiceForm form) {
 			var vin = blankToNull(form.getVehicleVin());
@@ -227,19 +228,20 @@ public class InvoiceService {
 				vin = vin.toUpperCase(Locale.ROOT);
 			}
 			return new VehicleFields(form.getVehicleYear(), blankToNull(form.getVehicleMake()),
-					blankToNull(form.getVehicleModel()), blankToNull(form.getVehiclePlate()), vin);
+					blankToNull(form.getVehicleModel()), blankToNull(form.getVehicleTrim()),
+					blankToNull(form.getVehiclePlate()), vin);
 		}
 
 		boolean isEmpty() {
-			return year == null && make == null && model == null && plate == null && vin == null;
+			return year == null && make == null && model == null && trim == null && plate == null && vin == null;
 		}
 
 		Vehicle newVehicle(Customer owner) {
-			return new Vehicle(owner, year, make, model, plate, vin);
+			return new Vehicle(owner, year, make, model, trim, plate, vin);
 		}
 
 		void applyTo(Vehicle vehicle) {
-			vehicle.update(year, make, model, plate, vin);
+			vehicle.update(year, make, model, trim, plate, vin);
 		}
 
 	}

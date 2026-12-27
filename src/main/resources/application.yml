@@ -3,6 +3,14 @@ spring:
     name: autotech
   profiles:
     default: dev
+  cache:
+    cache-names: vehicle-models
+    caffeine:
+      spec: maximumSize=2000,expireAfterWrite=7d
+  http:
+    clients:
+      connect-timeout: 3s
+      read-timeout: 5s
   threads:
     virtual:
       enabled: true
@@ -21,6 +29,9 @@ spring:
 
 autotech:
   time-zone: America/Chicago
+  vpic:
+    # Free US government vehicle database; no API key needed.
+    base-url: https://vpic.nhtsa.dot.gov/api
 
 server:
   shutdown: graceful

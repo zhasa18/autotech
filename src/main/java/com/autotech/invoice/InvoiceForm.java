@@ -49,6 +49,9 @@ public class InvoiceForm {
 	@Size(max = 50)
 	private String vehicleModel;
 
+	@Size(max = 50)
+	private String vehicleTrim;
+
 	@Size(max = 15)
 	private String vehiclePlate;
 
@@ -88,6 +91,7 @@ public class InvoiceForm {
 		form.setCustomerAddress("");
 		form.setVehicleMake("");
 		form.setVehicleModel("");
+		form.setVehicleTrim("");
 		form.setVehiclePlate("");
 		form.setVehicleVin("");
 		form.setInvoiceDate(today);
@@ -154,6 +158,14 @@ public class InvoiceForm {
 
 	public void setVehicleModel(String vehicleModel) {
 		this.vehicleModel = vehicleModel;
+	}
+
+	public String getVehicleTrim() {
+		return vehicleTrim;
+	}
+
+	public void setVehicleTrim(String vehicleTrim) {
+		this.vehicleTrim = vehicleTrim;
 	}
 
 	public String getVehiclePlate() {

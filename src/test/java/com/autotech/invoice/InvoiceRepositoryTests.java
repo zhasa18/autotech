@@ -53,7 +53,7 @@ class InvoiceRepositoryTests {
 	void savedInvoiceReloadsWithLineItemsTotalsAndGeneratedFields() {
 		var customer = saveCustomer();
 		var vehicle = vehicleRepository
-			.save(new Vehicle(customer, 2015, "Honda", "Accord", "ABC123", "1HGCM82633A004352"));
+			.save(new Vehicle(customer, 2015, "Honda", "Accord", null, "ABC123", "1HGCM82633A004352"));
 		var invoice = new Invoice(customer, vehicle, LocalDate.of(2026, 1, 15), 120000, PaymentMethod.CASH, null);
 		invoice.addLineItem(LineItemType.PART, "Front bumper cover", new BigDecimal("2"), 4599);
 		invoice.addLineItem(LineItemType.LABOR, "Body work", new BigDecimal("1.5"), 8533);

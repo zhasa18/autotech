@@ -27,7 +27,7 @@ class InvoiceNumbersTests {
 	@Test
 	void invoiceViewExposesTheFormattedNumber() {
 		var view = new InvoiceView(1, 7L, LocalDate.of(2026, 3, 10), "Jordan Example", null, null, null, null, null,
-				null, null, null, null, null, null, List.of(), new InvoiceTotals(0, 0, 0, 0, 0));
+				null, null, null, null, null, null, null, List.of(), new InvoiceTotals(0, 0, 0, 0, 0));
 
 		assertThat(view.formattedNumber()).isEqualTo("INV-0007");
 	}

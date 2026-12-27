@@ -227,7 +227,7 @@ class InvoiceApiControllerTests {
 
 	private static InvoiceView invoiceView(List<LineItemView> lines) {
 		return new InvoiceView(7, 1001L, LocalDate.of(2026, 3, 10), "Jordan Example", "(555) 010-1111", null,
-				"2 Sample Lane", 2015, "Honda", "Accord", "ABC123", "1HGCM82633A004352", 42000, "Card",
+				"2 Sample Lane", 2015, "Honda", "Accord", "EX", "ABC123", "1HGCM82633A004352", 42000, "Card",
 				"Call when ready", lines, new InvoiceTotals(9100, 0, 9100, 2000, 7100));
 	}
 

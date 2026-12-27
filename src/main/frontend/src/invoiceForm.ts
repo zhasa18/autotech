@@ -23,6 +23,7 @@ export interface InvoiceFields {
 	vehicleYear: string;
 	vehicleMake: string;
 	vehicleModel: string;
+	vehicleTrim: string;
 	vehiclePlate: string;
 	vehicleVin: string;
 	invoiceDate: string;
@@ -53,6 +54,7 @@ export function toFields(json: InvoiceFormJson): InvoiceFields {
 		vehicleYear: text(json.vehicleYear),
 		vehicleMake: text(json.vehicleMake),
 		vehicleModel: text(json.vehicleModel),
+		vehicleTrim: text(json.vehicleTrim),
 		vehiclePlate: text(json.vehiclePlate),
 		vehicleVin: text(json.vehicleVin),
 		invoiceDate: text(json.invoiceDate),
@@ -84,6 +86,7 @@ export function toPayload(fields: InvoiceFields): InvoiceFormJson {
 		vehicleYear: orNull(fields.vehicleYear),
 		vehicleMake: fields.vehicleMake,
 		vehicleModel: fields.vehicleModel,
+		vehicleTrim: fields.vehicleTrim,
 		vehiclePlate: fields.vehiclePlate,
 		vehicleVin: fields.vehicleVin,
 		invoiceDate: orNull(fields.invoiceDate),
