@@ -6,7 +6,6 @@ import java.util.stream.Stream;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -21,9 +20,6 @@ class VpicClient {
 	// type name, and SUVs and minivans are "Multipurpose Passenger Vehicle (MPV)".
 	private static final List<String> VEHICLE_TYPES = List.of("car", "truck", "mpv");
 
-	// vPIC only filters by model year after 1995.
-	private static final int FIRST_YEAR_WITH_MODELS = 1996;
-
 	private static final String WRONG_CHECK_DIGIT = "1";
 
 	private final RestClient restClient;
@@ -32,26 +28,15 @@ class VpicClient {
 		this.restClient = builder.baseUrl(baseUrl).build();
 	}
 
-	/**
-	 * Model names for a make, sorted. Without a year, or for a year vPIC can't filter by,
-	 * returns every model the make has sold.
-	 */
-	@Cacheable(cacheNames = "vehicle-models", unless = "#result.isEmpty()")
-	public List<String> findModels(String make, Integer year) {
-		return VEHICLE_TYPES.stream()
-			.flatMap(type -> fetchModels(make, year, type))
-			.distinct()
-			.sorted(String.CASE_INSENSITIVE_ORDER)
-			.toList();
+	/** Names of the models a make sold in the US in a model year (1996 or later). */
+	List<String> findModels(String make, int year) {
+		return VEHICLE_TYPES.stream().flatMap(type -> fetchModels(make, year, type)).distinct().toList();
 	}
 
-	private Stream<String> fetchModels(String make, Integer year, String type) {
-		var request = restClient.get();
-		var response = ((year != null && year >= FIRST_YEAR_WITH_MODELS)
-				? request.uri(
-						"/vehicles/GetModelsForMakeYear/make/{make}/modelyear/{year}/vehicletype/{type}?format=json",
-						make, year, type)
-				: request.uri("/vehicles/GetModelsForMakeYear/make/{make}/vehicletype/{type}?format=json", make, type))
+	private Stream<String> fetchModels(String make, int year, String type) {
+		var response = restClient.get()
+			.uri("/vehicles/GetModelsForMakeYear/make/{make}/modelyear/{year}/vehicletype/{type}?format=json", make,
+					year, type)
 			.retrieve()
 			.body(ModelsResponse.class);
 		if (response == null || response.results() == null) {
@@ -61,10 +46,10 @@ class VpicClient {
 			.stream()
 			// vPIC also returns makes whose name only contains the one asked for.
 			.filter(model -> make.equalsIgnoreCase(model.make()))
-			.map(VpicModel::name);
+			.map(model -> model.name().trim());
 	}
 
-	public VinDetails decodeVin(String vin) {
+	VinDetails decodeVin(String vin) {
 		var response = restClient.get()
 			.uri("/vehicles/DecodeVinValues/{vin}?format=json", vin)
 			.retrieve()

@@ -22,7 +22,7 @@ export function VehicleFields({ fields, errors, onChange }: VehicleFieldsProps) 
 	const findMake = (text: string) => makes.find((make) => make.toLowerCase() === text.trim().toLowerCase());
 
 	const make = findMake(fields.vehicleMake);
-	const { data: models = [], error: modelsError } = useApi<string[]>(modelsPath(make, fields.vehicleYear.trim()));
+	const { data: models = [] } = useApi<string[]>(modelsPath(make, fields.vehicleYear.trim()));
 
 	// The last make from the list, so switching from one make to another can clear the old
 	// model. Correcting a misspelled make keeps the model.
@@ -72,12 +72,9 @@ export function VehicleFields({ fields, errors, onChange }: VehicleFieldsProps) 
 			<TextField id="vehicleMake" label="Make" list="vehicle-makes" autoComplete="off" value={fields.vehicleMake}
 				onValueChange={changeMake} error={errors.vehicleMake} maxLength={50} />
 			<Options id="vehicle-makes" values={makes} />
-			<div>
-				<TextField id="vehicleModel" label="Model" list="vehicle-models" autoComplete="off" value={fields.vehicleModel}
-					onValueChange={(value) => onChange(() => ({ vehicleModel: value }))} error={errors.vehicleModel} maxLength={50} />
-				<Options id="vehicle-models" values={models} />
-				{Boolean(modelsError) && <Hint>The model list isn't available right now. Type the model instead.</Hint>}
-			</div>
+			<TextField id="vehicleModel" label="Model" list="vehicle-models" autoComplete="off" value={fields.vehicleModel}
+				onValueChange={(value) => onChange(() => ({ vehicleModel: value }))} error={errors.vehicleModel} maxLength={50} />
+			<Options id="vehicle-models" values={models} />
 			<TextField id="vehicleTrim" label="Trim (optional)" autoComplete="off" value={fields.vehicleTrim}
 				onValueChange={(value) => onChange(() => ({ vehicleTrim: value }))} error={errors.vehicleTrim} maxLength={50} />
 			<TextField id="vehiclePlate" label="License plate" value={fields.vehiclePlate}

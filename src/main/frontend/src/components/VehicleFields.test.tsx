@@ -68,12 +68,13 @@ describe('VehicleFields', () => {
 		expect(input('Model').value).toBe('Civic');
 	});
 
-	it('still takes a typed model when the list fails to load', async () => {
-		delete responses['/api/vehicle-catalog/models?make=Honda'];
-		render(<Form start={{ vehicleMake: 'Honda' }} />);
-		await screen.findByText(/model list isn't available/);
-		await userEvent.type(input('Model'), 'Civic');
-		expect(input('Model').value).toBe('Civic');
+	it('leaves typed details alone when the VIN lookup fails', async () => {
+		delete responses[`/api/vehicle-catalog/vins/${VIN}`];
+		render(<Form start={{ vehicleModel: 'Civic' }} />);
+		await userEvent.type(input('VIN'), VIN);
+		await userEvent.type(input('Model'), ' Si');
+		expect(input('VIN').value).toBe(VIN);
+		expect(input('Model').value).toBe('Civic Si');
 	});
 
 	it('fills blank details from a full VIN and keeps typed ones', async () => {

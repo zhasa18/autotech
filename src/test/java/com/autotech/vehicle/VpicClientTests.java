@@ -41,35 +41,25 @@ class VpicClientTests {
 	}
 
 	@Test
-	void modelsOfCarsTrucksAndSuvsAreMergedAndSorted() {
+	void modelsOfCarsTrucksAndSuvsAreMerged() {
 		respond(MODELS + "Honda/modelyear/2015/vehicletype/car?format=json",
 				model("HONDA", "Fit") + "," + model("HONDA", "Accord"));
 		respond(MODELS + "Honda/modelyear/2015/vehicletype/truck?format=json", "");
 		respond(MODELS + "Honda/modelyear/2015/vehicletype/mpv?format=json",
 				model("HONDA", "CR-V") + "," + model("HONDA", "Fit"));
 
-		assertThat(client.findModels("Honda", 2015)).containsExactly("Accord", "CR-V", "Fit");
-		server.verify();
-	}
-
-	@Test
-	void yearsVpicCannotFilterByReturnAllModelsOfTheMake() {
-		respond(MODELS + "Land%20Rover/vehicletype/car?format=json", "");
-		respond(MODELS + "Land%20Rover/vehicletype/truck?format=json", "");
-		respond(MODELS + "Land%20Rover/vehicletype/mpv?format=json", model("LAND ROVER", "Defender"));
-
-		assertThat(client.findModels("Land Rover", 1995)).containsExactly("Defender");
+		assertThat(client.findModels("Honda", 2015)).containsExactlyInAnyOrder("Accord", "CR-V", "Fit");
 		server.verify();
 	}
 
 	@Test
 	void makesThatOnlyContainTheNameAreLeftOut() {
-		respond(MODELS + "Ram/vehicletype/car?format=json", "");
-		respond(MODELS + "Ram/vehicletype/truck?format=json",
+		respond(MODELS + "Ram/modelyear/2020/vehicletype/car?format=json", "");
+		respond(MODELS + "Ram/modelyear/2020/vehicletype/truck?format=json",
 				model("RAM", "1500") + "," + model("RAMCO TRAILERS", "Flatbed"));
-		respond(MODELS + "Ram/vehicletype/mpv?format=json", "");
+		respond(MODELS + "Ram/modelyear/2020/vehicletype/mpv?format=json", "");
 
-		assertThat(client.findModels("Ram", null)).containsExactly("1500");
+		assertThat(client.findModels("Ram", 2020)).containsExactly("1500");
 	}
 
 	@Test

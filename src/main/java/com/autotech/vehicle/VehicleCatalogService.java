@@ -5,7 +5,10 @@ import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
-/** The makes and models offered on the invoice form, and VIN lookup. */
+/**
+ * The makes and models offered on the invoice form, and VIN lookup. Makes and models are
+ * stored in the app, so only VIN lookup needs the internet.
+ */
 @Service
 public class VehicleCatalogService {
 
@@ -20,9 +23,14 @@ public class VehicleCatalogService {
 			"Pontiac", "Porsche", "Ram", "Rivian", "Rolls-Royce", "Saab", "Saturn", "Scion", "Smart", "Subaru",
 			"Suzuki", "Tesla", "Toyota", "VinFast", "Volkswagen", "Volvo");
 
+	private static final int FIRST_YEAR_WITH_MODELS = 1996;
+
+	private final VehicleModelRepository modelRepository;
+
 	private final VpicClient vpicClient;
 
-	VehicleCatalogService(VpicClient vpicClient) {
+	VehicleCatalogService(VehicleModelRepository modelRepository, VpicClient vpicClient) {
+		this.modelRepository = modelRepository;
 		this.vpicClient = vpicClient;
 	}
 
@@ -30,9 +38,19 @@ public class VehicleCatalogService {
 		return MAKES;
 	}
 
-	/** Models of a listed make; empty for any other make. Year may be null. */
+	/**
+	 * Models of a listed make from our own database, sorted; empty for any other make.
+	 * Without a year, or for a year vPIC has no lists for, returns every model of the
+	 * make.
+	 */
 	public List<String> models(String make, Integer year) {
-		return listedMake(make).map(listed -> vpicClient.findModels(listed, year)).orElse(List.of());
+		var hasYearList = year != null && year >= FIRST_YEAR_WITH_MODELS;
+		return listedMake(make)
+			.map(listed -> hasYearList ? modelRepository.findNames(listed, year) : modelRepository.findNames(listed))
+			.orElse(List.of())
+			.stream()
+			.sorted(String.CASE_INSENSITIVE_ORDER)
+			.toList();
 	}
 
 	public VinDetails decodeVin(String vin) {

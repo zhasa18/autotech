@@ -20,7 +20,7 @@ import org.springframework.web.client.RestClientException;
 
 /**
  * Suggestions for the vehicle part of the invoice form. They are only a typing aid: the
- * form accepts any make and model, so it keeps working when the lookup answers 502.
+ * form accepts any make and model, so it keeps working when the VIN lookup answers 502.
  */
 @RestController
 @RequestMapping("/api/vehicle-catalog")
@@ -54,8 +54,8 @@ class VehicleCatalogApiController {
 	@ResponseStatus(HttpStatus.BAD_GATEWAY)
 	ProblemDetail lookupFailed(RestClientException ex) {
 		// The type only: the message can contain the VIN.
-		log.warn("Vehicle lookup failed: {}", ex.getClass().getSimpleName());
-		return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, "The vehicle lookup is not available.");
+		log.warn("VIN lookup failed: {}", ex.getClass().getSimpleName());
+		return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, "The VIN lookup is not available.");
 	}
 
 }
