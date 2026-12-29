@@ -23,6 +23,9 @@ USER autotech
 
 # Postgres is a service of its own here; the app must not try to start it.
 ENV SPRING_DOCKER_COMPOSE_ENABLED=false
+# Listen on the container's own interface (the dev profile says 127.0.0.1). compose.yaml
+# publishes the port on the host's 127.0.0.1 only.
+ENV SERVER_ADDRESS=0.0.0.0
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=5 \
 	CMD curl -fs http://localhost:8080/actuator/health/readiness || exit 1

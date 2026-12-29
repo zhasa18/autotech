@@ -30,7 +30,7 @@ Maven builds both: `frontend-maven-plugin` downloads Node, runs `npm ci`, then `
 ./mvnw spring-boot:run
 ```
 
-This starts Postgres through Docker Compose and runs the app on http://localhost:8080. Sign in with the dev user set in `src/main/resources/application-dev.yml`.
+This starts Postgres through Docker Compose and runs the app on http://localhost:8080. Sign in with the dev user set in `src/main/resources/application-dev.yml`. Because that login is committed, the dev server only accepts connections from this computer.
 
 For day-to-day development, use `./start.sh` instead. It starts Postgres, the app and the Vite dev server in the background, waits until they are ready, then prints the URLs. Develop at http://localhost:3000, where React changes appear instantly; http://localhost:8080 serves the app as Maven built it. Java changes restart the app automatically through Spring Boot DevTools once they are compiled, for example by your editor on save. Logs go to `.run/app.log` and `.run/vite.log`. `./stop.sh` stops Vite, the app and Postgres, and keeps the database data.
 
