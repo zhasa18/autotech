@@ -1,10 +1,30 @@
 /* Scan only the React app (src/main/frontend) for class names, not the Java sources. */
 @import "tailwindcss" source("../");
-/* Inter is bundled with the app, so pages don't call out to a font CDN. */
-@import "@fontsource-variable/inter";
+/* Fonts are bundled with the app, so pages don't call out to a font CDN. */
+@import "@fontsource/barlow/400.css";
+@import "@fontsource/barlow/500.css";
+@import "@fontsource/barlow/600.css";
+@import "@fontsource/barlow-condensed/500.css";
+@import "@fontsource/barlow-condensed/600.css";
+@import "@fontsource/barlow-condensed/700.css";
 
+/*
+ * The shop-form look: maroon and cream with a gold accent, black ink and square ruled boxes.
+ * Use these names (bg-maroon, text-ink, border-rule, font-display ...) instead of raw colours.
+ */
 @theme {
-	--font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+	--font-sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
+	--font-display: "Barlow Condensed", "Barlow", ui-sans-serif, system-ui, sans-serif;
+	--color-maroon: #5c1a1b;
+	--color-maroon-light: #f1d9a7;
+	--color-gold: #e8b04a;
+	--color-gold-ink: #2a1212;
+	--color-cream: #f3ead8;
+	--color-cream-light: #faf5ea;
+	--color-ink: #1f1414;
+	--color-muted: #6b5a50;
+	--color-rule: #cdbfa6;
+	--shadow-block: 3px 3px 0 var(--color-ink);
 }
 
 /* Tailwind has no utility for @page, so the paper size and margin are set here. */

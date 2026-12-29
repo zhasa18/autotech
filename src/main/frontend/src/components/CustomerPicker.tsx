@@ -108,7 +108,7 @@ export function CustomerPicker({ selectedName, error, onPick, onNew }: CustomerP
 	if (selected) {
 		return (
 			<div>
-				<div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-stone-50 px-4 py-3">
+				<div className="flex flex-wrap items-center justify-between gap-3 border-2 border-ink bg-cream-light px-4 py-3">
 					<p className="text-sm">Existing customer: <span className="font-semibold">{selectedName}</span></p>
 					<button ref={newRef} type="button" className={secondaryButton}
 						onClick={() => {
@@ -118,7 +118,7 @@ export function CustomerPicker({ selectedName, error, onPick, onNew }: CustomerP
 						New customer
 					</button>
 				</div>
-				<p className="mt-1 text-xs text-stone-500">
+				<p className="mt-1 text-sm text-muted">
 					Changes here also update this customer's record for future invoices. Past invoices keep their details.
 				</p>
 				<FieldError id="customerId-error" message={error} />
@@ -128,7 +128,7 @@ export function CustomerPicker({ selectedName, error, onPick, onNew }: CustomerP
 
 	return (
 		<div>
-			<label htmlFor="customerSearch" className="mb-1.5 block text-[13px] font-medium text-stone-700">
+			<label htmlFor="customerSearch" className="mb-1 block font-display text-sm font-semibold uppercase tracking-wider text-muted">
 				Find an existing customer
 			</label>
 			<div className="relative">
@@ -157,16 +157,16 @@ export function CustomerPicker({ selectedName, error, onPick, onNew }: CustomerP
 					{...errorProps('customerId', error)}
 				/>
 				<ul id="customerSearch-list" role="listbox" aria-label="Matching customers" hidden={!expanded}
-					className="absolute z-10 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-stone-200 bg-white py-1 shadow-lg">
+					className="absolute z-10 mt-1 max-h-72 w-full overflow-y-auto border-2 border-ink bg-white py-1 shadow-block">
 					{customers.map((customer, index) => (
 						<li key={customer.id} id={`customer-option-${customer.id}`} role="option" aria-selected={index === active}
 							// Keeps focus in the search box, so blur doesn't close the list before the click.
 							onMouseDown={(event) => event.preventDefault()}
 							onMouseEnter={() => setActive(index)}
 							onClick={() => pick(customer)}
-							className={'cursor-pointer px-3 py-2 text-sm ' + (index === active ? 'bg-orange-50' : '')}>
+							className={'cursor-pointer px-3 py-2 text-sm ' + (index === active ? 'bg-maroon-light' : '')}>
 							<span className="block font-medium">{customer.name}</span>
-							<span className="block text-xs text-stone-500">
+							<span className="block text-sm text-muted">
 								{[customer.phone, customer.email, `${customer.vehicleCount} ${customer.vehicleCount === 1 ? 'vehicle' : 'vehicles'}`]
 									.filter(Boolean)
 									.join(' · ')}
@@ -175,7 +175,7 @@ export function CustomerPicker({ selectedName, error, onPick, onNew }: CustomerP
 					))}
 				</ul>
 			</div>
-			<p role="status" className="mt-1 text-xs text-stone-500">{status}</p>
+			<p role="status" className="mt-1 text-sm text-muted">{status}</p>
 			<FieldError id="customerId-error" message={error} />
 		</div>
 	);

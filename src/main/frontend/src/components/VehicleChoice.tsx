@@ -46,7 +46,7 @@ export function VehicleChoice({ customerId, fields, error, onPick, onClear }: Ve
 				<option value="new">New vehicle</option>
 				<option value="none">No vehicle</option>
 			</SelectField>
-			<p role="status" className="mt-1 text-xs text-stone-500">
+			<p role="status" className="mt-1 text-sm text-muted">
 				{loadError ? "Could not load this customer's vehicles." : !vehicles && 'Loading vehicles...'}
 			</p>
 		</div>
