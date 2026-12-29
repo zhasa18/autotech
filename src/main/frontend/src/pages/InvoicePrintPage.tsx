@@ -27,6 +27,7 @@ export default function InvoicePrintPage() {
 
 	const { invoice, pages, shop } = data;
 	const { totals } = invoice;
+	const hasParts = invoice.lineItems.some((line) => line.type === 'PART');
 	const vehicleName = [invoice.vehicleYear, invoice.vehicleMake, invoice.vehicleModel, invoice.vehicleTrim].filter((v) => v !== null).join(' ');
 	const vehicleDetails = [invoice.vehiclePlate && `Plate ${invoice.vehiclePlate}`,
 		invoice.odometer !== null && `${formatMiles(invoice.odometer)} miles`].filter(Boolean).join(' · ');
@@ -121,8 +122,8 @@ export default function InvoicePrintPage() {
 											{item.notes && <span className="block text-[11px] text-stone-500">{item.notes}</span>}
 										</td>
 										<td className="py-2.5 align-top text-stone-600">{item.typeLabel}</td>
-										<td className="py-2.5 text-right align-top tabular-nums">{item.quantity}</td>
-										<td className="py-2.5 text-right align-top tabular-nums">{formatMoney(item.unitPriceCents)}</td>
+										<td className="py-2.5 text-right align-top tabular-nums">{item.flat ? '—' : item.quantity}</td>
+										<td className="py-2.5 text-right align-top tabular-nums">{item.flat ? '—' : formatMoney(item.unitPriceCents)}</td>
 										<td className="py-2.5 text-right align-top font-medium tabular-nums">{formatMoney(item.lineTotalCents)}</td>
 									</tr>
 								)] : [])}
@@ -140,7 +141,7 @@ export default function InvoicePrintPage() {
 									)}
 								</div>
 								<dl className="w-[2.8in] shrink-0 space-y-1.5">
-									<div className="flex justify-between"><dt className="text-stone-500">Parts</dt><dd className="tabular-nums">{formatMoney(totals.partsCents)}</dd></div>
+									{hasParts && <div className="flex justify-between"><dt className="text-stone-500">Parts</dt><dd className="tabular-nums">{formatMoney(totals.partsCents)}</dd></div>}
 									<div className="flex justify-between"><dt className="text-stone-500">Labor</dt><dd className="tabular-nums">{formatMoney(totals.laborCents)}</dd></div>
 									<div className="flex justify-between"><dt className="text-stone-500">Sales tax</dt><dd></dd></div>
 									<div className="flex justify-between border-t border-stone-200 pt-1.5 font-semibold"><dt>Total</dt><dd className="tabular-nums">{formatMoney(totals.totalCents)}</dd></div>

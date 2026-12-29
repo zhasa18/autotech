@@ -34,6 +34,12 @@ describe('previewLineTotalCents', () => {
 		expect(previewLineTotalCents('1.5', '85.33')).toBe(12800);
 	});
 
+	it('uses the price as the whole amount of a flat line', () => {
+		expect(previewLineTotalCents('', '427', true)).toBe(42700);
+		expect(previewLineTotalCents('3', '427.00', true)).toBe(42700);
+		expect(previewLineTotalCents('1', '', true)).toBeNull();
+	});
+
 	it('is null while either value is not a number yet', () => {
 		expect(previewLineTotalCents('', '10')).toBeNull();
 		expect(previewLineTotalCents('1', 'abc')).toBeNull();

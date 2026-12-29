@@ -27,7 +27,7 @@ import {
 	type LineFields,
 } from '../invoiceForm';
 import { formatMoney, previewLineTotalCents } from '../money';
-import { LINE_ITEM_TYPES, PAYMENT_METHODS, type InvoiceFormJson } from '../types';
+import { LINE_ITEM_TYPES, PAYMENT_METHODS, type InvoiceFormJson, type LineItemType } from '../types';
 import { useApi } from '../useApi';
 
 type EditResponse = { formattedNumber: string | null; form: InvoiceFormJson };
@@ -77,22 +77,29 @@ export default function InvoiceFormPage() {
 	const set = (name: Exclude<keyof InvoiceFields, 'lineItems'>) => (value: string) =>
 		setFields({ ...fields, [name]: value });
 
-	const setLine = (index: number, name: keyof Omit<LineFields, 'key'>) => (value: string) =>
+	const changeLine = (index: number, change: (line: LineFields) => Partial<LineFields>) =>
 		setFields({
 			...fields,
-			lineItems: fields.lineItems.map((line, i) => (i === index ? { ...line, [name]: value } : line)),
+			lineItems: fields.lineItems.map((line, i) => (i === index ? { ...line, ...change(line) } : line)),
 		});
 
+	const setLine = (index: number, name: keyof Omit<LineFields, 'key' | 'flat'>) => (value: string) =>
+		changeLine(index, () => ({ [name]: value }));
+
+	// A saved flat line has no quantity, so going back to quantity × price starts at 1.
+	const setFlat = (index: number) => (flat: boolean) =>
+		changeLine(index, (line) => ({ flat, quantity: flat || line.quantity.trim() !== '' ? line.quantity : '1' }));
+
 	// Errors are keyed by row position, so they no longer line up once rows move.
-	function addLine() {
-		setFields({ ...fields!, lineItems: [...fields!.lineItems, blankLine()] });
+	function addLine(type: LineItemType) {
+		setFields({ ...fields!, lineItems: [...fields!.lineItems, blankLine(type)] });
 		setErrors({});
 	}
 
 	function removeLine(index: number) {
 		const remaining = fields!.lineItems.filter((_, i) => i !== index);
 		// Keep one empty row so there is always somewhere to type.
-		setFields({ ...fields!, lineItems: remaining.length > 0 ? remaining : [blankLine()] });
+		setFields({ ...fields!, lineItems: remaining.length > 0 ? remaining : [blankLine('LABOR')] });
 		setErrors({});
 	}
 
@@ -128,6 +135,7 @@ export default function InvoiceFormPage() {
 	}
 
 	const totals = previewTotals(fields);
+	const hasParts = fields.lineItems.some((line) => line.type === 'PART');
 
 	const saveButton = (
 		<button type="submit" form="invoice-form" disabled={saving} className={primaryButton}>
@@ -202,17 +210,20 @@ export default function InvoiceFormPage() {
 													index={index}
 													errors={errors}
 													onChange={(name) => setLine(index, name)}
+													onFlatChange={setFlat(index)}
 													onRemove={() => removeLine(index)}
 												/>
 											))}
 										</tbody>
 									</table>
 								</div>
-								<div className="border-t border-dashed border-stone-300 bg-stone-50/60 p-2.5">
-									<button type="button" onClick={addLine} disabled={fields.lineItems.length >= MAX_LINE_ITEMS}
-										className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-semibold text-orange-700 hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 disabled:opacity-60">
-										<Plus aria-hidden="true" className="size-4" /> Add line
-									</button>
+								<div className="flex gap-1 border-t border-dashed border-stone-300 bg-stone-50/60 p-2.5">
+									{LINE_ITEM_TYPES.map((type) => (
+										<button key={type.value} type="button" onClick={() => addLine(type.value)} disabled={fields.lineItems.length >= MAX_LINE_ITEMS}
+											className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-semibold text-orange-700 hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 disabled:opacity-60">
+											<Plus aria-hidden="true" className="size-4" /> Add {type.label.toLowerCase()}
+										</button>
+									))}
 								</div>
 							</div>
 						</Section>
@@ -231,7 +242,7 @@ export default function InvoiceFormPage() {
 					<div className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm lg:sticky lg:top-6">
 						<h2 className="text-sm font-semibold">Summary</h2>
 						<dl className="space-y-2 text-sm" aria-live="polite">
-							<div className="flex justify-between"><dt className="text-stone-500">Parts</dt><dd className="tabular-nums">{formatMoney(totals.partsCents)}</dd></div>
+							{hasParts && <div className="flex justify-between"><dt className="text-stone-500">Parts</dt><dd className="tabular-nums">{formatMoney(totals.partsCents)}</dd></div>}
 							<div className="flex justify-between"><dt className="text-stone-500">Labor</dt><dd className="tabular-nums">{formatMoney(totals.laborCents)}</dd></div>
 							<div className="flex justify-between border-t border-stone-200 pt-2 text-base font-semibold"><dt>Total</dt><dd className="tabular-nums">{formatMoney(totals.totalCents)}</dd></div>
 						</dl>
@@ -275,17 +286,22 @@ interface LineRowProps {
 	line: LineFields;
 	index: number;
 	errors: Record<string, string>;
-	onChange(name: keyof Omit<LineFields, 'key'>): (value: string) => void;
+	onChange(name: keyof Omit<LineFields, 'key' | 'flat'>): (value: string) => void;
+	onFlatChange(flat: boolean): void;
 	onRemove(): void;
 }
 
-function LineRow({ line, index, errors, onChange, onRemove }: LineRowProps) {
+function LineRow({ line, index, errors, onChange, onFlatChange, onRemove }: LineRowProps) {
 	const n = index + 1;
 	const path = (name: string) => `lineItems[${index}].${name}`;
 	// ids like "lineItems0.type" are unique per row and valid in CSS selectors.
 	const id = (name: string) => `lineItems${index}.${name}`;
 	const error = (name: string) => errors[path(name)];
-	const lineTotal = previewLineTotalCents(line.quantity, line.unitPrice);
+	const lineTotal = previewLineTotalCents(line.quantity, line.unitPrice, line.flat);
+	const pricingModes = [
+		{ flat: false, label: line.type === 'LABOR' ? 'Hourly' : 'Qty × price' },
+		{ flat: true, label: 'Flat amount' },
+	];
 
 	const input = (name: 'description' | 'quantity' | 'unitPrice' | 'notes', label: string, extra: object = {}, className = '') => (
 		<>
@@ -326,11 +342,27 @@ function LineRow({ line, index, errors, onChange, onRemove }: LineRowProps) {
 					</div>
 				</div>
 				<FieldError id={`${id('type')}-error`} message={error('type')} />
+				<div role="radiogroup" aria-label={`Pricing, line ${n}`}
+					className="inline-flex rounded-lg bg-stone-100 p-0.5 text-xs font-semibold">
+					{pricingModes.map((mode) => (
+						<label key={mode.label}
+							className={'cursor-pointer rounded-md px-2.5 py-1 has-focus-visible:ring-2 has-focus-visible:ring-orange-500 ' +
+								(line.flat === mode.flat ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500 hover:text-stone-800')}>
+							<input type="radio" className="sr-only" name={id('flat')} checked={line.flat === mode.flat}
+								onChange={() => onFlatChange(mode.flat)} />
+							{mode.label}
+						</label>
+					))}
+				</div>
 				{/* Notes sit under the description, so the table fits beside the summary. */}
 				{input('notes', 'Notes', { maxLength: 1000, placeholder: 'Notes (optional)' }, 'py-1.5 text-xs text-stone-600')}
 			</td>
-			<td className="px-1.5 py-2">{input('quantity', 'Quantity', { inputMode: 'decimal', placeholder: '1', required: true })}</td>
-			<td className="px-1.5 py-2">{input('unitPrice', 'Unit price in dollars', { inputMode: 'decimal', placeholder: '0.00', required: true })}</td>
+			<td className="px-1.5 py-2">
+				{line.flat
+					? <span className="block py-2 text-right text-sm text-stone-400">—</span>
+					: input('quantity', 'Quantity', { inputMode: 'decimal', placeholder: '1', required: true })}
+			</td>
+			<td className="px-1.5 py-2">{input('unitPrice', line.flat ? 'Amount in dollars' : 'Unit price in dollars', { inputMode: 'decimal', placeholder: '0.00', required: true })}</td>
 			<td className="px-1.5 py-4 text-right text-sm font-medium tabular-nums">
 				{lineTotal === null ? '' : formatMoney(lineTotal)}
 			</td>

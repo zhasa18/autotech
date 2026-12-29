@@ -116,7 +116,7 @@ class InvoiceApiControllerTests {
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.invoiceDate").value("2026-03-10"))
 			.andExpect(jsonPath("$.lineItems", hasSize(1)))
-			.andExpect(jsonPath("$.lineItems[0].type").value("PART"));
+			.andExpect(jsonPath("$.lineItems[0].type").value("LABOR"));
 	}
 
 	@Test
@@ -201,6 +201,31 @@ class InvoiceApiControllerTests {
 	}
 
 	@Test
+	void flatLaborOnlyInvoiceIsCreated() throws Exception {
+		given(invoiceService.create(any(InvoiceForm.class))).willReturn(42L);
+		var line = """
+				{"type": "LABOR", "description": "Body repair", "flat": true, "unitPrice": "427.00"}""";
+
+		mockMvc.perform(create(invoiceJson("lineItems", "[" + line + "]"))).andExpect(status().isCreated());
+
+		var captor = ArgumentCaptor.forClass(InvoiceForm.class);
+		verify(invoiceService).create(captor.capture());
+		assertThat(captor.getValue().getLineItems()).singleElement().satisfies(item -> {
+			assertThat(item.isFlat()).isTrue();
+			assertThat(item.getQuantity()).isNull();
+		});
+	}
+
+	@Test
+	void missingQuantityOnALineThatIsNotFlatIsReportedOnThatLine() throws Exception {
+		var line = VALID_LINE.replace("\"quantity\": \"1\", ", "");
+		mockMvc.perform(create(invoiceJson("lineItems", "[" + line + "]")))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.errors['lineItems[0].quantity']").value("Enter a quantity"));
+		verifyNoInteractions(invoiceService);
+	}
+
+	@Test
 	void invoiceWithMoreThanOneHundredLinesIsRejected() throws Exception {
 		var lines = IntStream.range(0, 101).mapToObj(i -> VALID_LINE).collect(Collectors.joining(",", "[", "]"));
 		mockMvc.perform(create(invoiceJson("lineItems", lines)))
@@ -231,7 +256,8 @@ class InvoiceApiControllerTests {
 				"Call when ready", lines, new InvoiceTotals(9100, 0, 9100, 2000, 7100));
 	}
 
-	private static final LineItemView LINE = new LineItemView("Part", "Front bumper cover", "2", 4550, 9100, null);
+	private static final LineItemView LINE = new LineItemView(LineItemType.PART, "Part", "Front bumper cover", "2",
+			false, 4550, 9100, null);
 
 	@Test
 	void showReturnsTheInvoiceWithItsNumberAndTotalsInCents() throws Exception {

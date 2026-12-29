@@ -108,8 +108,14 @@ public class InvoiceService {
 	}
 
 	private static void addLine(Invoice invoice, LineItemForm line) {
-		invoice.addLineItem(line.getType(), line.getDescription().trim(), line.getQuantity(),
+		invoice.addLineItem(line.getType(), line.getDescription().trim(), quantityOf(line),
 				Money.toCents(line.getUnitPrice()), blankToNull(line.getNotes()));
+	}
+
+	// Null means a flat line, so only the flat flag may produce it: a quantity that is
+	// merely missing is an error.
+	private static BigDecimal quantityOf(LineItemForm line) {
+		return line.isFlat() ? null : Objects.requireNonNull(line.getQuantity(), "quantity");
 	}
 
 	private static long amountPaidCents(InvoiceForm form) {
@@ -122,7 +128,7 @@ public class InvoiceService {
 		int shared = Math.min(existing.size(), formLines.size());
 		for (int i = 0; i < shared; i++) {
 			var line = formLines.get(i);
-			invoice.updateLineItem(existing.get(i), line.getType(), line.getDescription().trim(), line.getQuantity(),
+			invoice.updateLineItem(existing.get(i), line.getType(), line.getDescription().trim(), quantityOf(line),
 					Money.toCents(line.getUnitPrice()), blankToNull(line.getNotes()));
 		}
 		for (int i = existing.size() - 1; i >= shared; i--) {
@@ -186,6 +192,9 @@ public class InvoiceService {
 
 	// Stripping the zeros of 100 gives 1E+2, so the scale is raised back to 0.
 	private static BigDecimal withoutTrailingZeros(BigDecimal quantity) {
+		if (quantity == null) {
+			return null;
+		}
 		var stripped = quantity.stripTrailingZeros();
 		return stripped.scale() < 0 ? stripped.setScale(0) : stripped;
 	}
@@ -194,6 +203,7 @@ public class InvoiceService {
 		var line = new LineItemForm();
 		line.setType(item.getType());
 		line.setDescription(item.getDescription());
+		line.setFlat(item.isFlat());
 		line.setQuantity(withoutTrailingZeros(item.getQuantity()));
 		line.setUnitPrice(Money.toDollars(item.getUnitPriceCents()));
 		line.setNotes(item.getNotes());
@@ -205,9 +215,9 @@ public class InvoiceService {
 		var vehicle = invoice.getVehicle();
 		var lines = invoice.getLineItems()
 			.stream()
-			.map(item -> new LineItemView(item.getType().getLabel(), item.getDescription(),
-					withoutTrailingZeros(item.getQuantity()).toPlainString(), item.getUnitPriceCents(),
-					item.lineTotalCents(), item.getNotes()))
+			.map(item -> new LineItemView(item.getType(), item.getType().getLabel(), item.getDescription(),
+					item.isFlat() ? null : withoutTrailingZeros(item.getQuantity()).toPlainString(), item.isFlat(),
+					item.getUnitPriceCents(), item.lineTotalCents(), item.getNotes()))
 			.toList();
 		var paymentLabel = invoice.getPaymentMethod() == null ? null : invoice.getPaymentMethod().getLabel();
 		return new InvoiceView(invoice.getId(), invoice.getInvoiceNumber(), invoice.getInvoiceDate(),
