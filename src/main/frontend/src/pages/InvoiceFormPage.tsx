@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api, ApiError } from '../api';
+import { CustomerPicker } from '../components/CustomerPicker';
 import {
 	Alert,
 	Box,
@@ -18,10 +19,15 @@ import {
 	tableHead,
 	useTitle,
 } from '../components/ui';
+import { VehicleChoice } from '../components/VehicleChoice';
 import { VehicleFields } from '../components/VehicleFields';
 import {
 	blankLine,
+	clearVehicle,
 	MAX_LINE_ITEMS,
+	newCustomer,
+	pickCustomer,
+	pickVehicle,
 	previewTotals,
 	toFields,
 	toPayload,
@@ -76,7 +82,7 @@ export default function InvoiceFormPage() {
 		return null;
 	}
 
-	const set = (name: Exclude<keyof InvoiceFields, 'lineItems'>) => (value: string) =>
+	const set = (name: Exclude<keyof InvoiceFields, 'lineItems' | 'customerId' | 'vehicleId'>) => (value: string) =>
 		setFields({ ...fields, [name]: value });
 
 	const changeLine = (index: number, change: (line: LineFields) => Partial<LineFields>) =>
@@ -91,6 +97,12 @@ export default function InvoiceFormPage() {
 	// A saved flat line has no quantity, so going back to quantity × price starts at 1.
 	const setFlat = (index: number) => (flat: boolean) =>
 		changeLine(index, (line) => ({ flat, quantity: flat || line.quantity.trim() !== '' ? line.quantity : '1' }));
+
+	const change = (update: (current: InvoiceFields) => InvoiceFields) =>
+		setFields((current) => current && update(current));
+
+	// A "not found" error no longer applies once something else is picked.
+	const clearPickErrors = () => setErrors(({ customerId: _customer, vehicleId: _vehicle, ...rest }) => rest);
 
 	// Errors are keyed by row position, so they no longer line up once rows move.
 	function addLine(type: LineItemType) {
@@ -171,7 +183,19 @@ export default function InvoiceFormPage() {
 						{saveError && <Alert kind="error">{saveError}</Alert>}
 					</div>
 
-					<Box title="1. Customer" bodyClassName="p-4">
+					<Box title="1. Customer" bodyClassName="space-y-4 p-4">
+						<CustomerPicker
+							selectedName={fields.customerId === null ? null : fields.customerName}
+							error={errors.customerId}
+							onPick={(customer) => {
+								change((current) => pickCustomer(current, customer));
+								clearPickErrors();
+							}}
+							onNew={() => {
+								change(newCustomer);
+								clearPickErrors();
+							}}
+						/>
 						<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
 							<TextField id="customerName" label="Name" value={fields.customerName} onValueChange={set('customerName')} error={errors.customerName} maxLength={200} required />
 							<TextField id="customerPhone" label="Phone" type="tel" value={fields.customerPhone} onValueChange={set('customerPhone')} error={errors.customerPhone} maxLength={30} />
@@ -180,7 +204,23 @@ export default function InvoiceFormPage() {
 						</div>
 					</Box>
 
-					<Box title="2. Vehicle" aside="Plate and VIN appear on the printed invoice." bodyClassName="p-4">
+					<Box title="2. Vehicle" aside="Plate and VIN appear on the printed invoice." bodyClassName="space-y-4 p-4">
+						{fields.customerId !== null && (
+							<VehicleChoice
+								key={fields.customerId}
+								customerId={fields.customerId}
+								fields={fields}
+								error={errors.vehicleId}
+								onPick={(vehicle) => {
+									change((current) => pickVehicle(current, vehicle));
+									clearPickErrors();
+								}}
+								onClear={() => {
+									change(clearVehicle);
+									clearPickErrors();
+								}}
+							/>
+						)}
 						<div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
 							<VehicleFields fields={fields} errors={errors}
 								onChange={(change) => setFields((current) => current && { ...current, ...change(current) })} />

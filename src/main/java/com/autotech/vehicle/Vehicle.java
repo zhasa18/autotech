@@ -2,6 +2,8 @@ package com.autotech.vehicle;
 
 import java.time.Instant;
 import java.util.Objects;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.autotech.customer.Customer;
 import jakarta.persistence.Column;
@@ -86,6 +88,17 @@ public class Vehicle {
 		if (vin != null && vin.length() != VIN_LENGTH) {
 			throw new IllegalArgumentException("VIN must be exactly " + VIN_LENGTH + " characters");
 		}
+	}
+
+	/**
+	 * A short name such as "2015 Honda Accord EX", or null when all parts are unknown.
+	 */
+	public static String describe(Integer modelYear, String make, String model, String trim) {
+		var description = Stream.of(modelYear, make, model, trim)
+			.filter(Objects::nonNull)
+			.map(Object::toString)
+			.collect(Collectors.joining(" "));
+		return description.isEmpty() ? null : description;
 	}
 
 	public Long getId() {

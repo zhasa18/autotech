@@ -25,6 +25,11 @@ import org.springframework.format.annotation.DateTimeFormat;
  */
 public class InvoiceForm {
 
+	// The saved customer and vehicle picked on the form; null means a new one.
+	private Long customerId;
+
+	private Long vehicleId;
+
 	@NotBlank
 	@Size(max = 200)
 	private String customerName;
@@ -102,6 +107,22 @@ public class InvoiceForm {
 
 	public void addLine(LineItemType type) {
 		lineItems.add(LineItemForm.blank(type));
+	}
+
+	public Long getCustomerId() {
+		return customerId;
+	}
+
+	public void setCustomerId(Long customerId) {
+		this.customerId = customerId;
+	}
+
+	public Long getVehicleId() {
+		return vehicleId;
+	}
+
+	public void setVehicleId(Long vehicleId) {
+		this.vehicleId = vehicleId;
 	}
 
 	public String getCustomerName() {

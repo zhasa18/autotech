@@ -8,6 +8,9 @@ import java.time.LocalDate;
 import java.util.List;
 
 import com.autotech.TestcontainersConfiguration;
+import com.autotech.common.FieldValidationException;
+import com.autotech.customer.Customer;
+import com.autotech.vehicle.Vehicle;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -291,7 +294,7 @@ class InvoiceServiceTests {
 	}
 
 	@Test
-	void updateChangesTheCustomerInPlaceAndTrimsValues() {
+	void updateChangesTheLinkedCustomerAndTrimsValues() {
 		long id = invoiceService.create(form(null, null, null, List.of(part("Bolt", "1", "1.00"))));
 		var customerId = createdCustomerId(id);
 
@@ -388,9 +391,13 @@ class InvoiceServiceTests {
 		edited.setVehiclePlate(null);
 		edited.setVehicleVin("");
 		edited.setVehicleYear(null);
+		var vehicleId = edited.getVehicleId();
 		var invoice = updateAndReload(id, edited);
 
 		assertThat(invoice.getVehicle()).isNull();
+		assertThat(invoice.getVehicleSnapshot()).isNull();
+		// The shared record keeps its details for other invoices.
+		assertThat(entityManager.find(Vehicle.class, vehicleId).getMake()).isEqualTo("Honda");
 	}
 
 	@Test
@@ -452,6 +459,243 @@ class InvoiceServiceTests {
 
 		assertThatThrownBy(() -> invoiceService.update(999_999_999L, edited))
 			.isInstanceOf(InvoiceNotFoundException.class);
+	}
+
+	private static InvoiceForm repeatForm(InvoiceForm saved, String phone, String plate) {
+		var form = form("Honda", null, null, List.of(part("Bolt", "1", "1.00")));
+		form.setCustomerId(saved.getCustomerId());
+		form.setVehicleId(saved.getVehicleId());
+		form.setCustomerPhone(phone);
+		form.setVehiclePlate(plate);
+		return form;
+	}
+
+	private long createFirstVisit() {
+		var form = form("Honda", null, null, List.of(part("Bolt", "1", "1.00")));
+		form.setCustomerPhone("555-0100");
+		form.setVehiclePlate("OLD111");
+		return invoiceService.create(form);
+	}
+
+	private long count(Class<?> type) {
+		entityManager.flush();
+		return entityManager.createQuery("select count(e) from " + type.getSimpleName() + " e", Long.class)
+			.getSingleResult();
+	}
+
+	@Test
+	void anExistingCustomerAndVehicleAreReusedAndTheirRecordsUpdated() {
+		var saved = savedForm(createFirstVisit());
+		long customers = count(Customer.class);
+		long vehicles = count(Vehicle.class);
+
+		var second = createAndReload(repeatForm(saved, "555-0199", "NEW222"));
+
+		assertThat(count(Customer.class)).isEqualTo(customers);
+		assertThat(count(Vehicle.class)).isEqualTo(vehicles);
+		assertThat(second.getCustomer().getId()).isEqualTo(saved.getCustomerId());
+		assertThat(second.getVehicle().getId()).isEqualTo(saved.getVehicleId());
+		assertThat(second.getCustomer().getPhone()).isEqualTo("555-0199");
+		assertThat(second.getVehicle().getPlate()).isEqualTo("NEW222");
+	}
+
+	@Test
+	void aNewCustomerAndVehicleCreateExactlyOneOfEach() {
+		long customers = count(Customer.class);
+		long vehicles = count(Vehicle.class);
+
+		createFirstVisit();
+
+		assertThat(count(Customer.class)).isEqualTo(customers + 1);
+		assertThat(count(Vehicle.class)).isEqualTo(vehicles + 1);
+	}
+
+	@Test
+	void anExistingCustomerCanBringANewVehicle() {
+		var saved = savedForm(createFirstVisit());
+		long customers = count(Customer.class);
+		long vehicles = count(Vehicle.class);
+		var form = repeatForm(saved, "555-0100", "SECOND1");
+		form.setVehicleId(null);
+
+		var second = createAndReload(form);
+
+		assertThat(count(Customer.class)).isEqualTo(customers);
+		assertThat(count(Vehicle.class)).isEqualTo(vehicles + 1);
+		assertThat(second.getVehicle().getId()).isNotEqualTo(saved.getVehicleId());
+		assertThat(second.getVehicle().getCustomer().getId()).isEqualTo(saved.getCustomerId());
+	}
+
+	@Test
+	void olderInvoicesKeepTheDetailsTheyWereSavedWith() {
+		long first = createFirstVisit();
+		var saved = savedForm(first);
+
+		long second = invoiceService.create(repeatForm(saved, "555-0199", "NEW222"));
+		entityManager.flush();
+		entityManager.clear();
+
+		var oldView = invoiceService.findView(first).orElseThrow();
+		assertThat(oldView.customerPhone()).isEqualTo("555-0100");
+		assertThat(oldView.vehiclePlate()).isEqualTo("OLD111");
+		var oldPrint = invoiceService.findPrintView(first).orElseThrow().invoice();
+		assertThat(oldPrint.customerPhone()).isEqualTo("555-0100");
+		assertThat(oldPrint.vehiclePlate()).isEqualTo("OLD111");
+		var oldForm = invoiceService.findForm(first).orElseThrow();
+		assertThat(oldForm.getCustomerPhone()).isEqualTo("555-0100");
+		assertThat(oldForm.getVehiclePlate()).isEqualTo("OLD111");
+		var newView = invoiceService.findView(second).orElseThrow();
+		assertThat(newView.customerPhone()).isEqualTo("555-0199");
+		assertThat(newView.vehiclePlate()).isEqualTo("NEW222");
+	}
+
+	// Invoice A, then invoice B for the same customer and vehicle with a newer phone and
+	// plate. Returns A's id.
+	private long createOldInvoiceThenANewerOne() {
+		long old = createFirstVisit();
+		invoiceService.create(repeatForm(savedForm(old), "555-0222", "NEW222"));
+		return old;
+	}
+
+	@Test
+	void resavingAnOldInvoiceDoesNotRevertNewerCustomerAndVehicleDetails() {
+		long old = createOldInvoiceThenANewerOne();
+		var edited = savedForm(old);
+		edited.setAmountPaid(new BigDecimal("1.00"));
+
+		var invoice = updateAndReload(old, edited);
+
+		assertThat(invoice.getCustomer().getPhone()).isEqualTo("555-0222");
+		assertThat(invoice.getVehicle().getPlate()).isEqualTo("NEW222");
+		assertThat(invoice.getCustomerSnapshot().phone()).isEqualTo("555-0100");
+		assertThat(invoice.getVehicleSnapshot().plate()).isEqualTo("OLD111");
+		assertThat(invoice.getAmountPaidCents()).isEqualTo(100);
+	}
+
+	@Test
+	void onlyTheCustomerFieldsEditedOnAnOldInvoiceReachTheSharedRecord() {
+		long old = createOldInvoiceThenANewerOne();
+		var edited = savedForm(old);
+		edited.setCustomerEmail(" new@example.com ");
+
+		var invoice = updateAndReload(old, edited);
+
+		assertThat(invoice.getCustomer().getEmail()).isEqualTo("new@example.com");
+		assertThat(invoice.getCustomer().getPhone()).isEqualTo("555-0222");
+		assertThat(invoice.getCustomerSnapshot().email()).isEqualTo("new@example.com");
+		assertThat(invoice.getCustomerSnapshot().phone()).isEqualTo("555-0100");
+	}
+
+	@Test
+	void onlyTheVehicleFieldsEditedOnAnOldInvoiceReachTheSharedRecord() {
+		long old = createOldInvoiceThenANewerOne();
+		var edited = savedForm(old);
+		edited.setVehicleModel("Civic");
+
+		var invoice = updateAndReload(old, edited);
+
+		assertThat(invoice.getVehicle().getModel()).isEqualTo("Civic");
+		assertThat(invoice.getVehicle().getPlate()).isEqualTo("NEW222");
+		assertThat(invoice.getVehicleSnapshot().model()).isEqualTo("Civic");
+		assertThat(invoice.getVehicleSnapshot().plate()).isEqualTo("OLD111");
+	}
+
+	@Test
+	void switchingToAnotherCustomerAndVehicleWritesAllTheFormsDetails() {
+		long old = createOldInvoiceThenANewerOne();
+		var other = form("Toyota", null, null, List.of(part("Bolt", "1", "1.00")));
+		other.setCustomerName("Casey Sample");
+		other.setCustomerPhone("555-0300");
+		var target = savedForm(invoiceService.create(other));
+		var edited = savedForm(old);
+		edited.setCustomerId(target.getCustomerId());
+		edited.setVehicleId(target.getVehicleId());
+
+		var invoice = updateAndReload(old, edited);
+
+		assertThat(invoice.getCustomer().getName()).isEqualTo("Jordan Example");
+		assertThat(invoice.getCustomer().getPhone()).isEqualTo("555-0100");
+		assertThat(invoice.getVehicle().getMake()).isEqualTo("Honda");
+		assertThat(invoice.getVehicle().getPlate()).isEqualTo("OLD111");
+	}
+
+	@Test
+	void eachInvoiceKeepsItsOwnOdometer() {
+		long first = createFirstVisit();
+		var saved = savedForm(first);
+		long second = invoiceService.create(repeatForm(saved, "555-0100", "OLD111"));
+		var edited = savedForm(second);
+		edited.setOdometer(99999);
+
+		updateAndReload(second, edited);
+
+		assertThat(invoiceService.findView(first).orElseThrow().odometer()).isEqualTo(54000);
+		assertThat(invoiceService.findView(second).orElseThrow().odometer()).isEqualTo(99999);
+	}
+
+	@Test
+	void updateCanSwitchToAnotherCustomerAndVehicleWithoutTouchingOtherInvoices() {
+		long first = createFirstVisit();
+		var other = form("Toyota", null, null, List.of(part("Bolt", "1", "1.00")));
+		other.setCustomerName("Casey Sample");
+		var target = savedForm(invoiceService.create(other));
+		long unchanged = invoiceService.create(repeatForm(savedForm(first), "555-0100", "OLD111"));
+		var edited = savedForm(first);
+		edited.setCustomerId(target.getCustomerId());
+		edited.setVehicleId(target.getVehicleId());
+		edited.setCustomerName(target.getCustomerName());
+		edited.setVehicleMake(target.getVehicleMake());
+
+		var invoice = updateAndReload(first, edited);
+
+		assertThat(invoice.getCustomer().getId()).isEqualTo(target.getCustomerId());
+		assertThat(invoice.getVehicle().getId()).isEqualTo(target.getVehicleId());
+		assertThat(invoiceService.findView(first).orElseThrow().customerName()).isEqualTo("Casey Sample");
+		var untouched = invoiceService.findView(unchanged).orElseThrow();
+		assertThat(untouched.customerName()).isEqualTo("Jordan Example");
+		assertThat(untouched.vehicleMake()).isEqualTo("Honda");
+	}
+
+	private void assertFieldError(InvoiceForm form, String field, String message) {
+		long customers = count(Customer.class);
+		long vehicles = count(Vehicle.class);
+		long invoices = invoiceRepository.count();
+
+		assertThatThrownBy(() -> invoiceService.create(form)).isInstanceOfSatisfying(FieldValidationException.class,
+				error -> {
+					assertThat(error.getField()).isEqualTo(field);
+					assertThat(error.getMessage()).isEqualTo(message);
+				});
+
+		assertThat(count(Customer.class)).isEqualTo(customers);
+		assertThat(count(Vehicle.class)).isEqualTo(vehicles);
+		assertThat(invoiceRepository.count()).isEqualTo(invoices);
+	}
+
+	@Test
+	void anotherCustomersVehicleIsRejectedBeforeAnythingChanges() {
+		var saved = savedForm(createFirstVisit());
+		var other = savedForm(invoiceService.create(form(null, null, null, List.of(part("Bolt", "1", "1.00")))));
+		var form = repeatForm(saved, "555-0199", "NEW222");
+		form.setCustomerId(other.getCustomerId());
+
+		assertFieldError(form, "vehicleId", "Vehicle does not belong to this customer");
+		form.setCustomerId(null);
+		assertFieldError(form, "vehicleId", "Vehicle does not belong to this customer");
+
+		assertThat(entityManager.find(Vehicle.class, saved.getVehicleId()).getPlate()).isEqualTo("OLD111");
+	}
+
+	@Test
+	void unknownCustomerAndVehicleIdsAreRejected() {
+		var saved = savedForm(createFirstVisit());
+		var form = repeatForm(saved, "555-0100", "OLD111");
+		form.setCustomerId(999_999_999L);
+		assertFieldError(form, "customerId", "Customer not found");
+
+		form.setCustomerId(saved.getCustomerId());
+		form.setVehicleId(999_999_999L);
+		assertFieldError(form, "vehicleId", "Vehicle not found");
 	}
 
 	@Test

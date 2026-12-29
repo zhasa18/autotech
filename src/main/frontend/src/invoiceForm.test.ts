@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { blankLine, previewTotals, toFields, toPayload } from './invoiceForm';
+import { blankLine, clearVehicle, newCustomer, pickCustomer, pickVehicle, previewTotals, toFields, toPayload } from './invoiceForm';
 import type { InvoiceFormJson } from './types';
 
 const saved: InvoiceFormJson = {
+	customerId: 3,
+	vehicleId: 7,
 	customerName: 'Jordan Example',
 	customerPhone: null,
 	customerEmail: null,
@@ -81,6 +83,35 @@ describe('toPayload', () => {
 			unitPrice: '45.50',
 			notes: '',
 		});
+	});
+});
+
+describe('customer and vehicle ids', () => {
+	const customer = { id: 9, name: 'Sam Rivera', phone: null, email: 'sam@example.com', address: null, vehicleCount: 1 };
+
+	it('are carried from the saved form into the payload', () => {
+		expect(toPayload(toFields(saved))).toMatchObject({ customerId: 3, vehicleId: 7 });
+		expect(toPayload(toFields({ ...saved, customerId: null, vehicleId: null }))).toMatchObject({ customerId: null, vehicleId: null });
+	});
+
+	it('drop the saved vehicle when another customer is picked', () => {
+		expect(pickCustomer(toFields(saved), customer)).toMatchObject({
+			customerId: 9, customerName: 'Sam Rivera', customerPhone: '', vehicleId: null, vehicleMake: '', vehicleModel: '',
+		});
+	});
+
+	it('keep details typed for a new vehicle when a customer is picked', () => {
+		const typed = { ...toFields(saved), customerId: null, vehicleId: null };
+		expect(pickCustomer(typed, customer)).toMatchObject({ customerId: 9, vehicleId: null, vehicleMake: 'Honda' });
+	});
+
+	it('follow the picked vehicle and are cleared with it', () => {
+		const picked = pickVehicle(toFields(saved), {
+			id: 8, year: null, make: 'Ford', model: null, trim: null, plate: 'ABC', vin: null, description: 'Ford',
+		});
+		expect(picked).toMatchObject({ vehicleId: 8, vehicleYear: '', vehicleMake: 'Ford', vehiclePlate: 'ABC' });
+		expect(clearVehicle(picked)).toMatchObject({ customerId: 3, vehicleId: null, vehicleMake: '' });
+		expect(newCustomer(picked)).toMatchObject({ customerId: null, vehicleId: null, customerName: '', odometer: '' });
 	});
 });
 

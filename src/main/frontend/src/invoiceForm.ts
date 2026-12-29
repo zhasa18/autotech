@@ -1,7 +1,14 @@
 // Converts between the invoice JSON the API uses and the all-text state the form edits.
 // Inputs hold exactly what was typed; the server validates and converts on save.
 import { parseAmount, previewLineTotalCents } from './money';
-import type { InvoiceFormJson, LineItemFormJson, LineItemType, PaymentMethod } from './types';
+import type {
+	CustomerSearchResult,
+	CustomerVehicle,
+	InvoiceFormJson,
+	LineItemFormJson,
+	LineItemType,
+	PaymentMethod,
+} from './types';
 
 export const MAX_LINE_ITEMS = 100;
 
@@ -18,6 +25,9 @@ export interface LineFields {
 }
 
 export interface InvoiceFields {
+	/** The saved customer and vehicle picked on the form; null means a new one. */
+	customerId: number | null;
+	vehicleId: number | null;
 	customerName: string;
 	customerPhone: string;
 	customerEmail: string;
@@ -49,6 +59,8 @@ const dollars = (value: string | number | null) => (value === null || value === 
 
 export function toFields(json: InvoiceFormJson): InvoiceFields {
 	return {
+		customerId: json.customerId,
+		vehicleId: json.vehicleId,
 		customerName: text(json.customerName),
 		customerPhone: text(json.customerPhone),
 		customerEmail: text(json.customerEmail),
@@ -82,6 +94,8 @@ const orNull = (value: string) => (value.trim() === '' ? null : value.trim());
 
 export function toPayload(fields: InvoiceFields): InvoiceFormJson {
 	return {
+		customerId: fields.customerId,
+		vehicleId: fields.vehicleId,
 		customerName: fields.customerName,
 		customerPhone: fields.customerPhone,
 		customerEmail: orNull(fields.customerEmail),
@@ -108,6 +122,62 @@ export function toPayload(fields: InvoiceFields): InvoiceFormJson {
 			}),
 		),
 	};
+}
+
+const noVehicle = {
+	vehicleId: null,
+	vehicleYear: '',
+	vehicleMake: '',
+	vehicleModel: '',
+	vehicleTrim: '',
+	vehiclePlate: '',
+	vehicleVin: '',
+};
+
+/**
+ * Fills in a saved customer. A saved vehicle belongs to the previous customer, so it is
+ * cleared; details typed for a new vehicle stay.
+ */
+export function pickCustomer(fields: InvoiceFields, customer: CustomerSearchResult): InvoiceFields {
+	return {
+		...fields,
+		...(fields.vehicleId === null ? {} : noVehicle),
+		customerId: customer.id,
+		customerName: customer.name,
+		customerPhone: text(customer.phone),
+		customerEmail: text(customer.email),
+		customerAddress: text(customer.address),
+	};
+}
+
+export function newCustomer(fields: InvoiceFields): InvoiceFields {
+	return {
+		...fields,
+		...noVehicle,
+		customerId: null,
+		customerName: '',
+		customerPhone: '',
+		customerEmail: '',
+		customerAddress: '',
+	};
+}
+
+export function pickVehicle(fields: InvoiceFields, vehicle: CustomerVehicle): InvoiceFields {
+	return {
+		...fields,
+		vehicleId: vehicle.id,
+		vehicleYear: text(vehicle.year),
+		vehicleMake: text(vehicle.make),
+		vehicleModel: text(vehicle.model),
+		vehicleTrim: text(vehicle.trim),
+		vehiclePlate: text(vehicle.plate),
+		vehicleVin: text(vehicle.vin),
+	};
+}
+
+/** Clears the vehicle, whether the next one typed is new or there is none. */
+export function clearVehicle(fields: InvoiceFields): InvoiceFields {
+	return { ...fields, ...noVehicle };
 }
 
 export interface PreviewTotals {
