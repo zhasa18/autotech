@@ -12,7 +12,7 @@ Maven builds both: `frontend-maven-plugin` downloads Node, runs `npm ci`, then `
 
 ### How the pieces fit
 
-- `src/main/java/.../*ApiController.java`: REST endpoints the React pages call (`/api/invoices`, `/api/settings`, `/api/session`).
+- `src/main/java/.../*ApiController.java`: REST endpoints the React pages call (`/api/invoices`, `/api/customers`, `/api/settings`, `/api/session`).
 - `common/SecurityConfig.java`: session login at `POST /api/login`, logout at `POST /api/logout`, CSRF token in the `XSRF-TOKEN` cookie. API calls without a session get 401 and the app shows its sign-in screen.
 - `common/SpaController.java`: returns the React app's `index.html` for page URLs such as `/invoices/42/edit`, so refreshing any page works.
 - `common/ApiExceptionHandler.java`: turns validation failures into `400` responses with an `errors` map from field to message, which the forms show next to each field.

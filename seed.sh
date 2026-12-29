@@ -49,6 +49,21 @@ VALUES (1, 'Autotech Collision & Repair', 'Quality body work since 1998', '1450 
 ON CONFLICT (id) DO UPDATE
 SET name = EXCLUDED.name, tagline = EXCLUDED.tagline, address = EXCLUDED.address, phone = EXCLUDED.phone;
 
+-- Each invoice keeps its own copy of the customer and vehicle details, as the app saves it.
+-- Lives only for this session.
+CREATE FUNCTION pg_temp.add_invoice(days_ago INTEGER, for_customer BIGINT, for_vehicle BIGINT, odometer INTEGER,
+	payment_method TEXT, amount_paid_cents BIGINT, notes TEXT) RETURNS BIGINT LANGUAGE sql AS $fn$
+	INSERT INTO invoice (invoice_date, customer_id, vehicle_id, odometer, payment_method, amount_paid_cents, notes,
+		customer_name, customer_phone, customer_email, customer_address,
+		vehicle_year, vehicle_make, vehicle_model, vehicle_trim, vehicle_plate, vehicle_vin)
+	SELECT current_date - $1, c.id, $3, $4, $5, $6, $7,
+		c.name, c.phone, c.email, c.address,
+		v.model_year, v.make, v.model, v.trim_level, v.plate, v.vin
+	FROM customer c LEFT JOIN vehicle v ON v.id = $3
+	WHERE c.id = $2
+	RETURNING id;
+$fn$;
+
 DO $$
 DECLARE
 	c_maria  BIGINT;
@@ -92,9 +107,7 @@ BEGIN
 	RETURNING id INTO v_transit;
 
 	-- Paid in full: front bumper replacement.
-	INSERT INTO invoice (invoice_date, customer_id, vehicle_id, odometer, payment_method, amount_paid_cents, notes)
-	VALUES (current_date - 41, c_maria, v_civic, 68412, 'CARD', 148631, 'Customer declined headlight restoration.')
-	RETURNING id INTO inv;
+	inv := pg_temp.add_invoice(41, c_maria, v_civic, 68412, 'CARD', 148631, 'Customer declined headlight restoration.');
 	INSERT INTO line_item (invoice_id, type, description, quantity, unit_price_cents, notes, sort_order) VALUES
 		(inv, 'PART',  'Front bumper cover (OEM)',        1,    42850, NULL, 0),
 		(inv, 'PART',  'Bumper absorber',                 1,     8995, NULL, 1),
@@ -102,10 +115,13 @@ BEGIN
 		(inv, 'LABOR', 'Remove and replace front bumper', 2.5,  9500, NULL, 3),
 		(inv, 'LABOR', 'Refinish bumper, blend fenders',  4.4,   9500, NULL, 4);
 
+	-- Repeat visit by the same customer and car.
+	inv := pg_temp.add_invoice(5, c_maria, v_civic, 70105, 'CASH', 9500, NULL);
+	INSERT INTO line_item (invoice_id, type, description, quantity, unit_price_cents, notes, sort_order) VALUES
+		(inv, 'LABOR', 'Realign front bumper clips', 1, 9500, NULL, 0);
+
 	-- Partly paid: tailgate and rear quarter repair.
-	INSERT INTO invoice (invoice_date, customer_id, vehicle_id, odometer, payment_method, amount_paid_cents, notes)
-	VALUES (current_date - 18, c_james, v_f150, 142077, 'CHECK', 50000, 'Deposit by check #1043. Balance due at pickup.')
-	RETURNING id INTO inv;
+	inv := pg_temp.add_invoice(18, c_james, v_f150, 142077, 'CHECK', 50000, 'Deposit by check #1043. Balance due at pickup.');
 	INSERT INTO line_item (invoice_id, type, description, quantity, unit_price_cents, notes, sort_order) VALUES
 		(inv, 'PART',  'Tailgate shell (aftermarket)',     1,    61000, NULL, 0),
 		(inv, 'PART',  'Tailgate handle',                  1,     3450, NULL, 1),
@@ -114,24 +130,18 @@ BEGIN
 		(inv, 'LABOR', 'Refinish tailgate and quarter',    5,     9500, NULL, 4);
 
 	-- Unpaid, no payment method yet.
-	INSERT INTO invoice (invoice_date, customer_id, vehicle_id, odometer, payment_method, amount_paid_cents, notes)
-	VALUES (current_date - 3, c_priya, v_camry, 23950, NULL, 0, NULL)
-	RETURNING id INTO inv;
+	inv := pg_temp.add_invoice(3, c_priya, v_camry, 23950, NULL, 0, NULL);
 	INSERT INTO line_item (invoice_id, type, description, quantity, unit_price_cents, notes, sort_order) VALUES
 		(inv, 'PART',  'Passenger mirror assembly, heated', 1,  28775, NULL, 0),
 		(inv, 'LABOR', 'Replace mirror and calibrate',      1,   9500, NULL, 1);
 
 	-- Small cash job on a vehicle without plate or VIN.
-	INSERT INTO invoice (invoice_date, customer_id, vehicle_id, odometer, payment_method, amount_paid_cents, notes)
-	VALUES (current_date - 1, c_priya, v_rav4, NULL, 'CASH', 19000, NULL)
-	RETURNING id INTO inv;
+	inv := pg_temp.add_invoice(1, c_priya, v_rav4, NULL, 'CASH', 19000, NULL);
 	INSERT INTO line_item (invoice_id, type, description, quantity, unit_price_cents, notes, sort_order) VALUES
 		(inv, 'LABOR', 'Paintless dent repair, driver door', 2, 9500, NULL, 0);
 
 	-- Fleet customer, two invoices, one without a vehicle attached.
-	INSERT INTO invoice (invoice_date, customer_id, vehicle_id, odometer, payment_method, amount_paid_cents, notes)
-	VALUES (current_date - 9, c_fleet, v_transit, 87210, 'OTHER', 112650, 'Paid by ACH. PO 7781.')
-	RETURNING id INTO inv;
+	inv := pg_temp.add_invoice(9, c_fleet, v_transit, 87210, 'OTHER', 112650, 'Paid by ACH. PO 7781.');
 	INSERT INTO line_item (invoice_id, type, description, quantity, unit_price_cents, notes, sort_order) VALUES
 		(inv, 'PART',  'Sliding door roller kit',           1,  18900, NULL, 0),
 		(inv, 'PART',  'Side step, passenger',              1,  42250, NULL, 1),
@@ -139,9 +149,7 @@ BEGIN
 		(inv, 'LABOR', 'Install side step',                 1,   9500, NULL, 3),
 		(inv, 'LABOR', 'Diagnose rattle',                   0.5, 9500, NULL, 4);
 
-	INSERT INTO invoice (invoice_date, customer_id, vehicle_id, odometer, payment_method, amount_paid_cents, notes)
-	VALUES (current_date, c_fleet, NULL, NULL, NULL, 0, 'Estimate converted to invoice; vehicle TBD.')
-	RETURNING id INTO inv;
+	inv := pg_temp.add_invoice(0, c_fleet, NULL, NULL, NULL, 0, 'Estimate converted to invoice; vehicle TBD.');
 	INSERT INTO line_item (invoice_id, type, description, quantity, unit_price_cents, notes, sort_order) VALUES
 		(inv, 'PART',  'Bed liner spray, per vehicle',      3,  45000, NULL, 0),
 		(inv, 'LABOR', 'Prep and apply bed liner',          6,   9500, NULL, 1);

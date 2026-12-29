@@ -12,6 +12,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
@@ -42,6 +43,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 			.getFieldErrors()
 			.forEach(error -> errors.putIfAbsent(error.getField(), error.getDefaultMessage()));
 		return ResponseEntity.badRequest().body(validationProblem(errors));
+	}
+
+	@ExceptionHandler(FieldValidationException.class)
+	ResponseEntity<ProblemDetail> handleFieldValidation(FieldValidationException ex) {
+		return ResponseEntity.badRequest().body(validationProblem(Map.of(ex.getField(), ex.getMessage())));
 	}
 
 	// A value of the wrong type (such as "abc" for a price) fails while reading the JSON,

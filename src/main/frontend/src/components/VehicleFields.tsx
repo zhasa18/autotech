@@ -39,8 +39,12 @@ export function VehicleFields({ fields, errors, onChange }: VehicleFieldsProps) 
 		onChange(() => (switched ? { vehicleMake: value, vehicleModel: '', vehicleTrim: '' } : { vehicleMake: value }));
 	}
 
-	const [vinResult, setVinResult] = useState<VinDetails | null>(null);
+	const [vinResult, setVinResult] = useState<{ vin: string; details: VinDetails } | null>(null);
 	const latestVin = useRef(fields.vehicleVin);
+	// The VIN also changes when a saved vehicle is picked, which makes an earlier lookup stale.
+	useEffect(() => {
+		latestVin.current = fields.vehicleVin;
+	}, [fields.vehicleVin]);
 
 	async function changeVin(value: string) {
 		onChange(() => ({ vehicleVin: value }));
@@ -52,7 +56,7 @@ export function VehicleFields({ fields, errors, onChange }: VehicleFieldsProps) 
 		try {
 			const details = await api.get<VinDetails>(`/api/vehicle-catalog/vins/${value.trim()}`);
 			if (latestVin.current === value) {
-				setVinResult(details);
+				setVinResult({ vin: value, details });
 				onChange((current) => fillFromVin(current, details));
 			}
 		}
@@ -61,7 +65,7 @@ export function VehicleFields({ fields, errors, onChange }: VehicleFieldsProps) 
 		}
 	}
 
-	const mismatch = vinResult && vinMismatch(fields, vinResult);
+	const mismatch = vinResult?.vin === fields.vehicleVin ? vinMismatch(fields, vinResult.details) : null;
 	const years = Array.from({ length: new Date().getFullYear() + 2 - OLDEST_LISTED_YEAR }, (_, i) => String(OLDEST_LISTED_YEAR + i)).reverse();
 
 	return (

@@ -12,6 +12,7 @@ import com.autotech.customer.Customer;
 import com.autotech.vehicle.Vehicle;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -51,6 +52,14 @@ public class Invoice {
 	@JoinColumn(name = "vehicle_id")
 	private Vehicle vehicle;
 
+	// Copies of the customer's and vehicle's details, so that later edits to those shared
+	// records don't change this invoice. The vehicle one is null without a vehicle.
+	@Embedded
+	private CustomerSnapshot customerSnapshot;
+
+	@Embedded
+	private VehicleSnapshot vehicleSnapshot;
+
 	@Column(name = "odometer")
 	private Integer odometer;
 
@@ -88,6 +97,8 @@ public class Invoice {
 			throw new IllegalArgumentException("Vehicle does not belong to this customer");
 		}
 		this.vehicle = vehicle;
+		this.customerSnapshot = CustomerSnapshot.of(customer);
+		this.vehicleSnapshot = vehicle == null ? null : VehicleSnapshot.of(vehicle);
 		this.odometer = odometer;
 		this.paymentMethod = paymentMethod;
 		this.notes = notes;
@@ -153,11 +164,41 @@ public class Invoice {
 		this.invoiceDate = Objects.requireNonNull(invoiceDate, "invoiceDate");
 	}
 
+	/**
+	 * Links the invoice to a customer and copies their current details onto it. Remove or
+	 * replace a vehicle that belongs to someone else first.
+	 */
+	public void changeCustomer(Customer customer) {
+		Objects.requireNonNull(customer, "customer");
+		if (vehicle != null && !belongsTo(vehicle, customer)) {
+			throw new IllegalArgumentException("Vehicle does not belong to this customer");
+		}
+		this.customer = customer;
+		this.customerSnapshot = CustomerSnapshot.of(customer);
+	}
+
+	/**
+	 * Links the invoice to a vehicle, or none, and copies its current details onto it.
+	 */
 	public void changeVehicle(Vehicle vehicle) {
 		if (vehicle != null && !belongsTo(vehicle, customer)) {
 			throw new IllegalArgumentException("Vehicle does not belong to this customer");
 		}
 		this.vehicle = vehicle;
+		this.vehicleSnapshot = vehicle == null ? null : VehicleSnapshot.of(vehicle);
+	}
+
+	/**
+	 * Sets this invoice's own copy of the details, which may differ from the shared
+	 * customer and vehicle records. The vehicle details are null without a vehicle.
+	 */
+	public void keepDetails(CustomerSnapshot customerDetails, VehicleSnapshot vehicleDetails) {
+		Objects.requireNonNull(customerDetails, "customerDetails");
+		if ((vehicle == null) != (vehicleDetails == null)) {
+			throw new IllegalArgumentException("Vehicle details must match whether there is a vehicle");
+		}
+		this.customerSnapshot = customerDetails;
+		this.vehicleSnapshot = vehicleDetails;
 	}
 
 	public void correctAmountPaid(long cents) {
@@ -200,6 +241,14 @@ public class Invoice {
 
 	public Vehicle getVehicle() {
 		return vehicle;
+	}
+
+	public CustomerSnapshot getCustomerSnapshot() {
+		return customerSnapshot;
+	}
+
+	public VehicleSnapshot getVehicleSnapshot() {
+		return vehicleSnapshot;
 	}
 
 	public Integer getOdometer() {

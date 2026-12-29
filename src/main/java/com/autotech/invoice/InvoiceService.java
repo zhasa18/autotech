@@ -6,9 +6,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
+import com.autotech.common.FieldValidationException;
 import com.autotech.common.Money;
 import com.autotech.customer.Customer;
 import com.autotech.customer.CustomerRepository;
@@ -37,15 +36,9 @@ public class InvoiceService {
 
 	@Transactional
 	public long create(InvoiceForm form) {
-		var customer = customerRepository
-			.save(new Customer(form.getCustomerName().trim(), blankToNull(form.getCustomerPhone()),
-					blankToNull(form.getCustomerEmail()), blankToNull(form.getCustomerAddress())));
-
-		var vehicleFields = VehicleFields.from(form);
-		var vehicle = vehicleFields.isEmpty() ? null : vehicleRepository.save(vehicleFields.newVehicle(customer));
-
-		var invoice = new Invoice(customer, vehicle, form.getInvoiceDate(), form.getOdometer(), form.getPaymentMethod(),
-				blankToNull(form.getNotes()));
+		var parties = saveParties(form, null);
+		var invoice = new Invoice(parties.customer(), parties.vehicle(), form.getInvoiceDate(), form.getOdometer(),
+				form.getPaymentMethod(), blankToNull(form.getNotes()));
 		for (var line : form.getLineItems()) {
 			addLine(invoice, line);
 		}
@@ -57,22 +50,19 @@ public class InvoiceService {
 	public void update(long id, InvoiceForm form) {
 		var invoice = invoiceRepository.findWithDetailsById(id).orElseThrow(() -> new InvoiceNotFoundException(id));
 
-		// create never reuses a customer row, so this edit cannot affect other invoices.
-		invoice.getCustomer()
-			.update(form.getCustomerName().trim(), blankToNull(form.getCustomerPhone()),
-					blankToNull(form.getCustomerEmail()), blankToNull(form.getCustomerAddress()));
-
-		var vehicleFields = VehicleFields.from(form);
-		if (vehicleFields.isEmpty()) {
-			// The old vehicle row is left in place rather than deleted.
-			invoice.changeVehicle(null);
-		}
-		else if (invoice.getVehicle() != null) {
-			vehicleFields.applyTo(invoice.getVehicle());
-		}
-		else {
-			invoice.changeVehicle(vehicleRepository.save(vehicleFields.newVehicle(invoice.getCustomer())));
-		}
+		// Customers and vehicles are shared between invoices, and this invoice's copy of
+		// their details may be older than the shared records. So while it stays on the
+		// same customer or vehicle, only the fields edited here (those differing from its
+		// copy) are written to the shared record: saving an old invoice must not undo
+		// newer details. A newly picked record gets all the form's details, as in create.
+		// The invoice's copy is always what the form says; other invoices keep their own.
+		var parties = saveParties(form, invoice);
+		// The old vehicle comes off first: it may not belong to the new customer.
+		invoice.changeVehicle(null);
+		invoice.changeCustomer(parties.customer());
+		invoice.changeVehicle(parties.vehicle());
+		// Linking copied the shared records, which can differ from what was submitted.
+		invoice.keepDetails(parties.customerDetails(), parties.vehicleDetails());
 
 		invoice.changeInvoiceDate(form.getInvoiceDate());
 		invoice.updateDetails(form.getOdometer(), form.getPaymentMethod(), blankToNull(form.getNotes()));
@@ -105,6 +95,87 @@ public class InvoiceService {
 		return invoiceRepository.findWithDetailsById(id)
 			.map(InvoiceService::toView)
 			.map(view -> new InvoicePrintView(view, PrintLayout.paginate(view.lineItems())));
+	}
+
+	// Finds or creates the customer and vehicle the form names and writes the form's
+	// details to them. Both ids are checked before anything is changed. The invoice is
+	// the one being updated, or null for a new one.
+	private Parties saveParties(InvoiceForm form, Invoice invoice) {
+		var existingCustomer = form.getCustomerId() == null ? null : customerRepository.findById(form.getCustomerId())
+			.orElseThrow(() -> new FieldValidationException("customerId", "Customer not found"));
+		var existingVehicle = form.getVehicleId() == null ? null : findVehicle(form.getVehicleId(), existingCustomer);
+
+		var customerDetails = new CustomerSnapshot(form.getCustomerName().trim(), blankToNull(form.getCustomerPhone()),
+				blankToNull(form.getCustomerEmail()), blankToNull(form.getCustomerAddress()));
+		Customer customer;
+		if (existingCustomer == null) {
+			customer = customerRepository.save(new Customer(customerDetails.name(), customerDetails.phone(),
+					customerDetails.email(), customerDetails.address()));
+		}
+		else {
+			boolean sameCustomer = invoice != null && existingCustomer.getId().equals(invoice.getCustomer().getId());
+			updateCustomer(existingCustomer, customerDetails, sameCustomer ? invoice.getCustomerSnapshot() : null);
+			customer = existingCustomer;
+		}
+
+		var vehicleFields = VehicleFields.from(form);
+		if (vehicleFields.isEmpty()) {
+			// No vehicle on this invoice. A picked vehicle's record is not wiped.
+			return new Parties(customer, null, customerDetails, null);
+		}
+		Vehicle vehicle;
+		if (existingVehicle == null) {
+			vehicle = vehicleRepository.save(vehicleFields.newVehicle(customer));
+		}
+		else {
+			boolean sameVehicle = invoice != null && invoice.getVehicle() != null
+					&& existingVehicle.getId().equals(invoice.getVehicle().getId());
+			updateVehicle(existingVehicle, vehicleFields,
+					sameVehicle ? VehicleFields.from(invoice.getVehicleSnapshot()) : null);
+			vehicle = existingVehicle;
+		}
+		return new Parties(customer, vehicle, customerDetails, vehicleFields.toSnapshot());
+	}
+
+	// With a "before" copy, only the fields that differ from it are written; without one,
+	// all of them are.
+	private static void updateCustomer(Customer customer, CustomerSnapshot form, CustomerSnapshot before) {
+		if (before == null) {
+			customer.update(form.name(), form.phone(), form.email(), form.address());
+			return;
+		}
+		customer.update(edited(form.name(), before.name(), customer.getName()),
+				edited(form.phone(), before.phone(), customer.getPhone()),
+				edited(form.email(), before.email(), customer.getEmail()),
+				edited(form.address(), before.address(), customer.getAddress()));
+	}
+
+	private static void updateVehicle(Vehicle vehicle, VehicleFields form, VehicleFields before) {
+		if (before == null) {
+			form.applyTo(vehicle);
+			return;
+		}
+		vehicle.update(edited(form.year(), before.year(), vehicle.getModelYear()),
+				edited(form.make(), before.make(), vehicle.getMake()),
+				edited(form.model(), before.model(), vehicle.getModel()),
+				edited(form.trim(), before.trim(), vehicle.getTrim()),
+				edited(form.plate(), before.plate(), vehicle.getPlate()),
+				edited(form.vin(), before.vin(), vehicle.getVin()));
+	}
+
+	// The submitted value if the user changed it, otherwise the shared record's own.
+	private static <T> T edited(T submitted, T before, T shared) {
+		return Objects.equals(submitted, before) ? shared : submitted;
+	}
+
+	// The owner is null for a new customer, who cannot own a saved vehicle yet.
+	private Vehicle findVehicle(long id, Customer owner) {
+		var vehicle = vehicleRepository.findById(id)
+			.orElseThrow(() -> new FieldValidationException("vehicleId", "Vehicle not found"));
+		if (owner == null || !vehicle.getCustomer().getId().equals(owner.getId())) {
+			throw new FieldValidationException("vehicleId", "Vehicle does not belong to this customer");
+		}
+		return vehicle;
 	}
 
 	private static void addLine(Invoice invoice, LineItemForm line) {
@@ -148,36 +219,32 @@ public class InvoiceService {
 	}
 
 	private static InvoiceSummary toSummary(Invoice invoice) {
-		var vehicle = invoice.getVehicle();
+		var vehicle = invoice.getVehicleSnapshot();
 		var totals = invoice.totals();
 		return new InvoiceSummary(invoice.getId(), InvoiceNumbers.format(invoice.getInvoiceNumber()),
-				invoice.getInvoiceDate(), invoice.getCustomer().getName(), vehicle == null ? null : describe(vehicle),
+				invoice.getInvoiceDate(), invoice.getCustomerSnapshot().name(),
+				vehicle == null ? null
+						: Vehicle.describe(vehicle.year(), vehicle.make(), vehicle.model(), vehicle.trim()),
 				totals.totalCents(), totals.balanceCents());
 	}
 
-	private static String describe(Vehicle vehicle) {
-		var description = Stream.of(vehicle.getModelYear(), vehicle.getMake(), vehicle.getModel(), vehicle.getTrim())
-			.filter(Objects::nonNull)
-			.map(Object::toString)
-			.collect(Collectors.joining(" "));
-		return description.isEmpty() ? null : description;
-	}
-
 	private static InvoiceForm toForm(Invoice invoice) {
-		var customer = invoice.getCustomer();
-		var vehicle = invoice.getVehicle();
+		var customer = invoice.getCustomerSnapshot();
+		var vehicle = invoice.getVehicleSnapshot();
 		var form = new InvoiceForm();
-		form.setCustomerName(customer.getName());
-		form.setCustomerPhone(customer.getPhone());
-		form.setCustomerEmail(customer.getEmail());
-		form.setCustomerAddress(customer.getAddress());
+		form.setCustomerId(invoice.getCustomer().getId());
+		form.setVehicleId(invoice.getVehicle() == null ? null : invoice.getVehicle().getId());
+		form.setCustomerName(customer.name());
+		form.setCustomerPhone(customer.phone());
+		form.setCustomerEmail(customer.email());
+		form.setCustomerAddress(customer.address());
 		if (vehicle != null) {
-			form.setVehicleYear(vehicle.getModelYear());
-			form.setVehicleMake(vehicle.getMake());
-			form.setVehicleModel(vehicle.getModel());
-			form.setVehicleTrim(vehicle.getTrim());
-			form.setVehiclePlate(vehicle.getPlate());
-			form.setVehicleVin(vehicle.getVin());
+			form.setVehicleYear(vehicle.year());
+			form.setVehicleMake(vehicle.make());
+			form.setVehicleModel(vehicle.model());
+			form.setVehicleTrim(vehicle.trim());
+			form.setVehiclePlate(vehicle.plate());
+			form.setVehicleVin(vehicle.vin());
 		}
 		form.setInvoiceDate(invoice.getInvoiceDate());
 		form.setOdometer(invoice.getOdometer());
@@ -211,8 +278,8 @@ public class InvoiceService {
 	}
 
 	private static InvoiceView toView(Invoice invoice) {
-		var customer = invoice.getCustomer();
-		var vehicle = invoice.getVehicle();
+		var customer = invoice.getCustomerSnapshot();
+		var vehicle = invoice.getVehicleSnapshot();
 		var lines = invoice.getLineItems()
 			.stream()
 			.map(item -> new LineItemView(item.getType(), item.getType().getLabel(), item.getDescription(),
@@ -220,12 +287,17 @@ public class InvoiceService {
 					item.getUnitPriceCents(), item.lineTotalCents(), item.getNotes()))
 			.toList();
 		var paymentLabel = invoice.getPaymentMethod() == null ? null : invoice.getPaymentMethod().getLabel();
-		return new InvoiceView(invoice.getId(), invoice.getInvoiceNumber(), invoice.getInvoiceDate(),
-				customer.getName(), customer.getPhone(), customer.getEmail(), customer.getAddress(),
-				vehicle == null ? null : vehicle.getModelYear(), vehicle == null ? null : vehicle.getMake(),
-				vehicle == null ? null : vehicle.getModel(), vehicle == null ? null : vehicle.getTrim(),
-				vehicle == null ? null : vehicle.getPlate(), vehicle == null ? null : vehicle.getVin(),
-				invoice.getOdometer(), paymentLabel, invoice.getNotes(), lines, invoice.totals());
+		return new InvoiceView(invoice.getId(), invoice.getInvoiceNumber(), invoice.getInvoiceDate(), customer.name(),
+				customer.phone(), customer.email(), customer.address(), vehicle == null ? null : vehicle.year(),
+				vehicle == null ? null : vehicle.make(), vehicle == null ? null : vehicle.model(),
+				vehicle == null ? null : vehicle.trim(), vehicle == null ? null : vehicle.plate(),
+				vehicle == null ? null : vehicle.vin(), invoice.getOdometer(), paymentLabel, invoice.getNotes(), lines,
+				invoice.totals());
+	}
+
+	// The linked records, and the details the invoice keeps its own copy of.
+	private record Parties(Customer customer, Vehicle vehicle, CustomerSnapshot customerDetails,
+			VehicleSnapshot vehicleDetails) {
 	}
 
 	// Form vehicle fields after trimming and blank-to-null, shared by create and update.
@@ -240,6 +312,19 @@ public class InvoiceService {
 			return new VehicleFields(form.getVehicleYear(), blankToNull(form.getVehicleMake()),
 					blankToNull(form.getVehicleModel()), blankToNull(form.getVehicleTrim()),
 					blankToNull(form.getVehiclePlate()), vin);
+		}
+
+		// A null snapshot is a vehicle whose details were all blank.
+		static VehicleFields from(VehicleSnapshot snapshot) {
+			if (snapshot == null) {
+				return new VehicleFields(null, null, null, null, null, null);
+			}
+			return new VehicleFields(snapshot.year(), snapshot.make(), snapshot.model(), snapshot.trim(),
+					snapshot.plate(), snapshot.vin());
+		}
+
+		VehicleSnapshot toSnapshot() {
+			return new VehicleSnapshot(year, make, model, trim, plate, vin);
 		}
 
 		boolean isEmpty() {

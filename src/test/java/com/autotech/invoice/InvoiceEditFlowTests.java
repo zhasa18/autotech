@@ -239,6 +239,48 @@ class InvoiceEditFlowTests {
 			.andExpect(jsonPath("$.content[0].balanceCents").value(15600));
 	}
 
+	private Map<String, Object> savedInvoice(long id, String customerName) throws Exception {
+		var body = mockMvc.perform(get("/api/invoices/" + id + "/form").with(user("staff")))
+			.andExpect(status().isOk())
+			.andReturn()
+			.getResponse()
+			.getContentAsString();
+		var form = JSON.readTree(body).get("form");
+		var invoice = twoLineInvoice(customerName);
+		invoice.put("customerId", form.get("customerId").asLong());
+		invoice.put("vehicleId", form.get("vehicleId").asLong());
+		return invoice;
+	}
+
+	@Test
+	void savingWithTheSavedIdsReusesTheCustomerAndVehicle() throws Exception {
+		long id = createInvoice("Jordan Example");
+
+		update(id, savedInvoice(id, "Casey Sample")).andExpect(status().isNoContent());
+
+		assertThat(customerRepository.count()).isEqualTo(1);
+		assertThat(vehicleRepository.count()).isEqualTo(1);
+		show(id).andExpect(jsonPath("$.customerName").value("Casey Sample"));
+	}
+
+	@Test
+	void unknownCustomerAndVehicleIdsAreReportedOnTheirFields() throws Exception {
+		long id = createInvoice("Jordan Example");
+
+		var unknownCustomer = savedInvoice(id, "Casey Sample");
+		unknownCustomer.put("customerId", 999999);
+		update(id, unknownCustomer).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.title").value("Please fix the highlighted fields."))
+			.andExpect(jsonPath("$.errors.customerId").value("Customer not found"));
+
+		var unknownVehicle = savedInvoice(id, "Casey Sample");
+		unknownVehicle.put("vehicleId", 999999);
+		update(id, unknownVehicle).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.errors.vehicleId").value("Vehicle not found"));
+
+		show(id).andExpect(jsonPath("$.customerName").value("Jordan Example"));
+	}
+
 	@Test
 	void unknownInvoiceIsNotFoundWithoutAStackTrace() throws Exception {
 		var body = mockMvc.perform(get("/api/invoices/999999").with(user("staff")))

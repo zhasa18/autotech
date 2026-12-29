@@ -117,6 +117,9 @@ export interface LineItemFormJson {
 
 /** InvoiceForm.java as JSON. */
 export interface InvoiceFormJson {
+	/** The saved customer and vehicle picked on the form; null means a new one. */
+	customerId: number | null;
+	vehicleId: number | null;
 	customerName: string | null;
 	customerPhone: string | null;
 	customerEmail: string | null;
@@ -133,6 +136,28 @@ export interface InvoiceFormJson {
 	amountPaid: number | string | null;
 	notes: string | null;
 	lineItems: LineItemFormJson[];
+}
+
+/** CustomerSearchResult.java */
+export interface CustomerSearchResult {
+	id: number;
+	name: string;
+	phone: string | null;
+	email: string | null;
+	address: string | null;
+	vehicleCount: number;
+}
+
+/** CustomerVehicle.java */
+export interface CustomerVehicle {
+	id: number;
+	year: number | null;
+	make: string | null;
+	model: string | null;
+	trim: string | null;
+	plate: string | null;
+	vin: string | null;
+	description: string | null;
 }
 
 /** VinDetails.java */
