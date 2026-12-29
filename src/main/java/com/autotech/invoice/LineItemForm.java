@@ -17,6 +17,7 @@ import jakarta.validation.constraints.Size;
  * type conversion is left null and reported as a field error, whereas a record cannot be
  * constructed at all when one argument fails to convert.
  */
+@QuantityUnlessFlat
 public class LineItemForm {
 
 	@NotNull
@@ -26,7 +27,8 @@ public class LineItemForm {
 	@Size(max = 300)
 	private String description;
 
-	@NotNull
+	private boolean flat;
+
 	@Positive
 	@Digits(integer = 4, fraction = 2, message = "Enter at most 2 decimal places, up to 9999.99")
 	private BigDecimal quantity;
@@ -42,9 +44,9 @@ public class LineItemForm {
 	public LineItemForm() {
 	}
 
-	public static LineItemForm blank() {
+	public static LineItemForm blank(LineItemType type) {
 		var line = new LineItemForm();
-		line.setType(LineItemType.PART);
+		line.setType(type);
 		line.setDescription("");
 		line.setQuantity(BigDecimal.ONE);
 		line.setNotes("");
@@ -65,6 +67,14 @@ public class LineItemForm {
 
 	public void setDescription(String description) {
 		this.description = description;
+	}
+
+	public boolean isFlat() {
+		return flat;
+	}
+
+	public void setFlat(boolean flat) {
+		this.flat = flat;
 	}
 
 	public BigDecimal getQuantity() {

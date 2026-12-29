@@ -34,9 +34,14 @@ export function parseAmount(text: string): number | null {
 
 /**
  * Line total in cents for the live preview on the form. The server recalculates totals
- * exactly when the invoice is saved (InvoiceTotals.lineTotalCents).
+ * exactly when the invoice is saved (InvoiceTotals.lineTotalCents). A flat line ignores
+ * the quantity: its price is the whole amount.
  */
-export function previewLineTotalCents(quantity: string, unitPrice: string): number | null {
+export function previewLineTotalCents(quantity: string, unitPrice: string, flat = false): number | null {
+	if (flat) {
+		const amount = parseAmount(unitPrice);
+		return amount === null ? null : Math.round(amount * 100);
+	}
 	const qty = parseAmount(quantity);
 	const price = parseAmount(unitPrice);
 	if (qty === null || price === null) {

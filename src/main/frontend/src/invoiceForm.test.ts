@@ -19,12 +19,32 @@ const saved: InvoiceFormJson = {
 	amountPaid: 20,
 	notes: null,
 	lineItems: [
-		{ type: 'PART', description: 'Front bumper cover', quantity: 2, unitPrice: 45.5, notes: null },
-		{ type: 'LABOR', description: 'Body work', quantity: 1, unitPrice: 85, notes: 'Paint match' },
+		{ type: 'PART', description: 'Front bumper cover', quantity: 2, flat: false, unitPrice: 45.5, notes: null },
+		{ type: 'LABOR', description: 'Body work', quantity: 1, flat: false, unitPrice: 85, notes: 'Paint match' },
 	],
 };
 
+const flatSaved: InvoiceFormJson = {
+	...saved,
+	amountPaid: null,
+	lineItems: [
+		{ type: 'LABOR', description: 'Body repair', quantity: null, flat: true, unitPrice: 427, notes: null },
+		{ type: 'PART', description: 'Trim kit', quantity: null, flat: true, unitPrice: 35, notes: null },
+	],
+};
+
+describe('blankLine', () => {
+	it('starts a line of the given type priced by quantity', () => {
+		expect(blankLine('LABOR')).toMatchObject({ type: 'LABOR', quantity: '1', flat: false, unitPrice: '' });
+		expect(blankLine('PART').type).toBe('PART');
+	});
+});
+
 describe('toFields', () => {
+	it('reads a flat line with an empty quantity', () => {
+		expect(toFields(flatSaved).lineItems[0]).toMatchObject({ flat: true, quantity: '', unitPrice: '427.00' });
+	});
+
 	it('turns nulls into empty text and shows money with two decimals', () => {
 		const fields = toFields(saved);
 		expect(fields.customerPhone).toBe('');
@@ -41,6 +61,12 @@ describe('toFields', () => {
 });
 
 describe('toPayload', () => {
+	it('sends no quantity for a flat line, even if one was typed', () => {
+		const fields = toFields(flatSaved);
+		fields.lineItems[0].quantity = '3';
+		expect(toPayload(fields).lineItems[0]).toMatchObject({ flat: true, quantity: null, unitPrice: '427.00' });
+	});
+
 	it('sends blank optional values as null and numbers as the typed text', () => {
 		const fields = { ...toFields(saved), odometer: ' ', amountPaid: '20.50', paymentMethod: '' as const };
 		const payload = toPayload(fields);
@@ -51,6 +77,7 @@ describe('toPayload', () => {
 			type: 'PART',
 			description: 'Front bumper cover',
 			quantity: '2',
+			flat: false,
 			unitPrice: '45.50',
 			notes: '',
 		});
@@ -58,6 +85,10 @@ describe('toPayload', () => {
 });
 
 describe('previewTotals', () => {
+	it('counts a flat line as its amount', () => {
+		expect(previewTotals(toFields(flatSaved))).toMatchObject({ laborCents: 42700, partsCents: 3500, totalCents: 46200 });
+	});
+
 	it('adds parts and labor and subtracts the amount paid', () => {
 		expect(previewTotals(toFields(saved))).toEqual({
 			partsCents: 9100,
@@ -69,7 +100,7 @@ describe('previewTotals', () => {
 	});
 
 	it('counts a row that is still being typed as zero', () => {
-		const fields = { ...toFields(saved), lineItems: [blankLine()], amountPaid: '' };
+		const fields = { ...toFields(saved), lineItems: [blankLine('PART')], amountPaid: '' };
 		expect(previewTotals(fields).totalCents).toBe(0);
 	});
 });

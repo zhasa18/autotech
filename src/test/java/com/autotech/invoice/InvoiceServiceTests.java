@@ -53,6 +53,15 @@ class InvoiceServiceTests {
 		return line(LineItemType.PART, description, quantity, unitPrice, null);
 	}
 
+	private static LineItemForm flat(LineItemType type, String description, String unitPrice) {
+		var line = new LineItemForm();
+		line.setType(type);
+		line.setDescription(description);
+		line.setFlat(true);
+		line.setUnitPrice(new BigDecimal(unitPrice));
+		return line;
+	}
+
 	private static InvoiceForm form(String vehicleMake, String vehicleVin, BigDecimal amountPaid,
 			List<LineItemForm> lines) {
 		var form = new InvoiceForm();
@@ -392,6 +401,49 @@ class InvoiceServiceTests {
 		updateAndReload(id, savedForm(id));
 
 		assertThat(invoiceRepository.count()).isEqualTo(before);
+	}
+
+	@Test
+	void flatLineIsSavedWithoutAQuantityAndReadBackAsFlat() {
+		long id = invoiceService
+			.create(form(null, null, null, List.of(flat(LineItemType.LABOR, "Body repair", "427.00"))));
+
+		var line = savedForm(id).getLineItems().get(0);
+
+		assertThat(line.isFlat()).isTrue();
+		assertThat(line.getQuantity()).isNull();
+		assertThat(line.getUnitPrice()).isEqualByComparingTo("427.00");
+		var view = invoiceService.findView(id).orElseThrow();
+		assertThat(view.lineItems().get(0).quantity()).isNull();
+		assertThat(view.lineItems().get(0).flat()).isTrue();
+		assertThat(view.totals().laborCents()).isEqualTo(42700);
+	}
+
+	@Test
+	void updateSwitchesLinesBetweenHourlyAndFlat() {
+		long id = invoiceService.create(form(null, null, null, List
+			.of(line(LineItemType.LABOR, "Body work", "1.5", "85", null), flat(LineItemType.LABOR, "Paint", "100"))));
+
+		var edited = savedForm(id);
+		edited.getLineItems().get(0).setFlat(true);
+		edited.getLineItems().get(1).setFlat(false);
+		edited.getLineItems().get(1).setQuantity(new BigDecimal("2"));
+		var invoice = updateAndReload(id, edited);
+
+		assertThat(invoice.getLineItems()).extracting(LineItem::isFlat).containsExactly(true, false);
+		// The quantity still on the first form row is ignored once it is flat.
+		assertThat(invoice.getLineItems().get(0).getQuantity()).isNull();
+		assertThat(invoice.getLineItems().get(1).getQuantity()).isEqualByComparingTo("2");
+		assertThat(invoice.totals().totalCents()).isEqualTo(8500 + 20000);
+	}
+
+	@Test
+	void missingQuantityOnALineThatIsNotFlatIsNotSavedAsFlat() {
+		var line = part("Bolt", "1", "1.00");
+		line.setQuantity(null);
+		var form = form(null, null, null, List.of(line));
+
+		assertThatThrownBy(() -> invoiceService.create(form)).isInstanceOf(NullPointerException.class);
 	}
 
 	@Test

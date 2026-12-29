@@ -96,12 +96,12 @@ public class InvoiceForm {
 		form.setVehicleVin("");
 		form.setInvoiceDate(today);
 		form.setNotes("");
-		form.addLine();
+		form.addLine(LineItemType.LABOR);
 		return form;
 	}
 
-	public void addLine() {
-		lineItems.add(LineItemForm.blank());
+	public void addLine(LineItemType type) {
+		lineItems.add(LineItemForm.blank(type));
 	}
 
 	public String getCustomerName() {

@@ -41,7 +41,8 @@ public class LineItem {
 	@Column(name = "description", nullable = false, length = 300)
 	private String description;
 
-	@Column(name = "quantity", nullable = false, precision = 8, scale = 2)
+	// Null for a flat line: unitPriceCents is then the whole amount.
+	@Column(name = "quantity", precision = 8, scale = 2)
 	private BigDecimal quantity;
 
 	@Column(name = "unit_price_cents", nullable = false)
@@ -96,7 +97,15 @@ public class LineItem {
 		if (description == null || description.isBlank()) {
 			throw new IllegalArgumentException("Line item description must not be blank");
 		}
-		Objects.requireNonNull(quantity, "quantity");
+		if (quantity != null) {
+			validateQuantity(quantity);
+		}
+		if (unitPriceCents < 0) {
+			throw new IllegalArgumentException("Unit price must not be negative");
+		}
+	}
+
+	private static void validateQuantity(BigDecimal quantity) {
 		if (quantity.signum() <= 0) {
 			throw new IllegalArgumentException("Quantity must be greater than zero");
 		}
@@ -108,9 +117,10 @@ public class LineItem {
 		if (quantity.compareTo(MAX_QUANTITY) > 0) {
 			throw new IllegalArgumentException("Quantity must not exceed " + MAX_QUANTITY);
 		}
-		if (unitPriceCents < 0) {
-			throw new IllegalArgumentException("Unit price must not be negative");
-		}
+	}
+
+	public boolean isFlat() {
+		return quantity == null;
 	}
 
 	public long lineTotalCents() {

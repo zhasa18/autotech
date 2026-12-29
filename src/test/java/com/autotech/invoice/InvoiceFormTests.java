@@ -58,21 +58,24 @@ class InvoiceFormTests {
 	}
 
 	@Test
-	void blankFormHasOneEmptyLineAndTheGivenDate() {
+	void blankFormHasOneEmptyLaborLineAndTheGivenDate() {
 		var form = InvoiceForm.blank(TODAY);
 
 		assertThat(form.getInvoiceDate()).isEqualTo(TODAY);
 		assertThat(form.getLineItems()).hasSize(1);
 		assertThat(form.getLineItems().get(0).getDescription()).isEmpty();
+		assertThat(form.getLineItems().get(0).getType()).isEqualTo(LineItemType.LABOR);
+		assertThat(form.getLineItems().get(0).isFlat()).isFalse();
 	}
 
 	@Test
 	void addLineAppendsAnEmptyLine() {
 		var form = InvoiceForm.blank(TODAY);
 
-		form.addLine();
+		form.addLine(LineItemType.PART);
 
-		assertThat(form.getLineItems()).hasSize(2);
+		assertThat(form.getLineItems()).extracting(LineItemForm::getType)
+			.containsExactly(LineItemType.LABOR, LineItemType.PART);
 	}
 
 	@Test
@@ -132,6 +135,32 @@ class InvoiceFormTests {
 		badLine.setQuantity(new BigDecimal("1.234"));
 
 		assertThat(violatedPaths(formWithLine(badLine))).containsExactly("lineItems[0].quantity");
+	}
+
+	@Test
+	void missingQuantityIsRejectedUnlessTheLineIsFlat() {
+		var badLine = line("Bolt");
+		badLine.setQuantity(null);
+
+		assertThat(violatedPaths(formWithLine(badLine))).containsExactly("lineItems[0].quantity");
+	}
+
+	@Test
+	void flatLineNeedsNoQuantity() {
+		var flatLine = line("Body repair");
+		flatLine.setFlat(true);
+		flatLine.setQuantity(null);
+
+		assertThat(VALIDATOR.validate(formWithLine(flatLine))).isEmpty();
+	}
+
+	@Test
+	void flatLineStillNeedsAUnitPrice() {
+		var flatLine = line("Body repair", null);
+		flatLine.setFlat(true);
+		flatLine.setQuantity(null);
+
+		assertThat(violatedPaths(formWithLine(flatLine))).containsExactly("lineItems[0].unitPrice");
 	}
 
 	@Test

@@ -24,6 +24,7 @@ export default function InvoiceShowPage() {
 	const hasVehicle = [invoice.vehicleYear, invoice.vehicleMake, invoice.vehicleModel, invoice.vehicleTrim, invoice.vehiclePlate,
 		invoice.vehicleVin].some((value) => value !== null);
 	const { totals } = invoice;
+	const hasParts = invoice.lineItems.some((line) => line.type === 'PART');
 
 	const vehicleName = [invoice.vehicleYear, invoice.vehicleMake, invoice.vehicleModel, invoice.vehicleTrim].filter((v) => v !== null).join(' ');
 	const paidPercent = totals.totalCents > 0
@@ -111,8 +112,8 @@ export default function InvoiceShowPage() {
 												{line.notes && <small className="block text-xs text-stone-500">{line.notes}</small>}
 											</td>
 											<td className="px-3"><TypeBadge label={line.typeLabel} /></td>
-											<td className="px-3 text-right tabular-nums text-stone-600">{line.quantity}</td>
-											<td className="px-3 text-right tabular-nums text-stone-600">{formatMoney(line.unitPriceCents)}</td>
+											<td className="px-3 text-right tabular-nums text-stone-600">{line.flat ? '—' : line.quantity}</td>
+											<td className="px-3 text-right tabular-nums text-stone-600">{line.flat ? '—' : formatMoney(line.unitPriceCents)}</td>
 											<td className="pr-5 pl-3 text-right font-medium tabular-nums">{formatMoney(line.lineTotalCents)}</td>
 										</tr>
 									))}
@@ -142,7 +143,7 @@ export default function InvoiceShowPage() {
 							<span>{paidPercent}%</span>
 						</p>
 						<dl className="mt-6 space-y-2.5 border-t border-white/10 pt-5 text-sm">
-							<div className="flex justify-between"><dt className="text-stone-400">Parts</dt><dd className="tabular-nums">{formatMoney(totals.partsCents)}</dd></div>
+							{hasParts && <div className="flex justify-between"><dt className="text-stone-400">Parts</dt><dd className="tabular-nums">{formatMoney(totals.partsCents)}</dd></div>}
 							<div className="flex justify-between"><dt className="text-stone-400">Labor</dt><dd className="tabular-nums">{formatMoney(totals.laborCents)}</dd></div>
 							<div className="flex justify-between border-t border-white/10 pt-2.5 font-semibold"><dt>Total</dt><dd className="tabular-nums">{formatMoney(totals.totalCents)}</dd></div>
 							<div className="flex justify-between">

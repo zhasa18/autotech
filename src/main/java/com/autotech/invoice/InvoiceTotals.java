@@ -27,6 +27,10 @@ public record InvoiceTotals(long partsCents, long laborCents, long totalCents, l
 	// The only place money is rounded; each line is rounded on its own so printed lines
 	// always sum to the total.
 	public static long lineTotalCents(BigDecimal quantity, long unitPriceCents) {
+		// A flat line has no quantity; its price is the whole amount.
+		if (quantity == null) {
+			return unitPriceCents;
+		}
 		return quantity.multiply(BigDecimal.valueOf(unitPriceCents)).setScale(0, RoundingMode.HALF_UP).longValueExact();
 	}
 

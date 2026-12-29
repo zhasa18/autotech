@@ -11,7 +11,7 @@ class PrintLayoutTests {
 
 	private static List<LineItemView> items(int count) {
 		return IntStream.rangeClosed(1, count)
-			.mapToObj(i -> new LineItemView("Part", "Item " + i, "1", 100, 100, null))
+			.mapToObj(i -> new LineItemView(LineItemType.PART, "Part", "Item " + i, "1", false, 100, 100, null))
 			.toList();
 	}
 

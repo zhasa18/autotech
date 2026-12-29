@@ -37,9 +37,12 @@ export interface InvoiceSummary {
 
 /** LineItemView.java */
 export interface LineItemView {
+	type: LineItemType;
 	typeLabel: string;
 	description: string;
-	quantity: string;
+	/** Null for a flat line. */
+	quantity: string | null;
+	flat: boolean;
 	unitPriceCents: number;
 	lineTotalCents: number;
 	notes: string | null;
@@ -107,6 +110,7 @@ export interface LineItemFormJson {
 	type: LineItemType | null;
 	description: string | null;
 	quantity: number | string | null;
+	flat: boolean;
 	unitPrice: number | string | null;
 	notes: string | null;
 }

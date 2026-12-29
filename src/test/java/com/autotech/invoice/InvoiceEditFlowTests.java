@@ -1,6 +1,7 @@
 package com.autotech.invoice;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -197,6 +198,31 @@ class InvoiceEditFlowTests {
 			.andExpect(jsonPath("$.errors.customerName").exists());
 
 		show(id).andExpect(jsonPath("$.customerName").value("Jordan Example"));
+	}
+
+	@Test
+	void laborOnlyInvoiceWithOneFlatLineCanBeSavedAndShown() throws Exception {
+		var invoice = twoLineInvoice("Jordan Example");
+		var flatLabor = line("LABOR", "Body repair", null, "427.00");
+		flatLabor.put("flat", true);
+		invoice.put("lineItems", List.of(flatLabor));
+		invoice.remove("amountPaid");
+
+		var body = mockMvc
+			.perform(post("/api/invoices").with(user("staff"))
+				.with(csrf())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(JSON.writeValueAsString(invoice)))
+			.andExpect(status().isCreated())
+			.andReturn()
+			.getResponse()
+			.getContentAsString();
+
+		show(JSON.readTree(body).get("id").asLong()).andExpect(jsonPath("$.totals.laborCents").value(42700))
+			.andExpect(jsonPath("$.totals.partsCents").value(0))
+			.andExpect(jsonPath("$.totals.totalCents").value(42700))
+			.andExpect(jsonPath("$.lineItems[0].quantity").value(nullValue()))
+			.andExpect(jsonPath("$.lineItems[0].flat").value(true));
 	}
 
 	@Test

@@ -106,6 +106,23 @@ class InvoiceTests {
 	}
 
 	@Test
+	void nullQuantityMakesAFlatLine() {
+		var item = newInvoice().addLineItem(LineItemType.LABOR, "Body repair", null, 42700);
+
+		assertThat(item.isFlat()).isTrue();
+		assertThat(item.getQuantity()).isNull();
+		assertThat(item.lineTotalCents()).isEqualTo(42700);
+	}
+
+	@Test
+	void negativeQuantityIsRejected() {
+		var invoice = newInvoice();
+
+		assertThatThrownBy(() -> invoice.addLineItem(LineItemType.PART, "Bolt", new BigDecimal("-1"), 100))
+			.isInstanceOf(IllegalArgumentException.class);
+	}
+
+	@Test
 	void overpaymentYieldsNegativeBalance() {
 		var invoice = newInvoice();
 		invoice.addLineItem(LineItemType.PART, "Bumper", BigDecimal.ONE, 1000);

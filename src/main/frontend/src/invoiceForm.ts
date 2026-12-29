@@ -11,6 +11,8 @@ export interface LineFields {
 	type: LineItemType | '';
 	description: string;
 	quantity: string;
+	/** A flat line charges unitPrice as the whole amount; quantity is not sent. */
+	flat: boolean;
 	unitPrice: string;
 	notes: string;
 }
@@ -36,8 +38,8 @@ export interface InvoiceFields {
 
 let nextKey = 1;
 
-export function blankLine(): LineFields {
-	return { key: nextKey++, type: 'PART', description: '', quantity: '1', unitPrice: '', notes: '' };
+export function blankLine(type: LineItemType): LineFields {
+	return { key: nextKey++, type, description: '', quantity: '1', flat: false, unitPrice: '', notes: '' };
 }
 
 const text = (value: string | number | null | undefined) => (value === null || value === undefined ? '' : String(value));
@@ -67,6 +69,7 @@ export function toFields(json: InvoiceFormJson): InvoiceFields {
 			type: line.type ?? '',
 			description: text(line.description),
 			quantity: text(line.quantity),
+			flat: line.flat,
 			unitPrice: dollars(line.unitPrice),
 			notes: text(line.notes),
 		})),
@@ -98,7 +101,8 @@ export function toPayload(fields: InvoiceFields): InvoiceFormJson {
 			(line): LineItemFormJson => ({
 				type: line.type === '' ? null : line.type,
 				description: line.description,
-				quantity: orNull(line.quantity),
+				quantity: line.flat ? null : orNull(line.quantity),
+				flat: line.flat,
 				unitPrice: orNull(line.unitPrice),
 				notes: line.notes,
 			}),
@@ -119,7 +123,7 @@ export function previewTotals(fields: InvoiceFields): PreviewTotals {
 	let partsCents = 0;
 	let laborCents = 0;
 	for (const line of fields.lineItems) {
-		const cents = previewLineTotalCents(line.quantity, line.unitPrice) ?? 0;
+		const cents = previewLineTotalCents(line.quantity, line.unitPrice, line.flat) ?? 0;
 		if (line.type === 'LABOR') {
 			laborCents += cents;
 		}
