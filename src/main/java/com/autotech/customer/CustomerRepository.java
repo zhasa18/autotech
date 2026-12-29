@@ -17,7 +17,7 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
 	 */
 	@Query("""
 			select new com.autotech.customer.CustomerSearchResult(c.id, c.name, c.phone, c.email, c.address,
-					(select count(v.id) from Vehicle v where v.customer = c))
+					(select count(v.id) from Vehicle v where v.customer = c), c.version)
 			from Customer c
 			where lower(c.name) like lower(:pattern) escape '!'
 					or lower(c.phone) like lower(:pattern) escape '!'

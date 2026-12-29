@@ -5,6 +5,9 @@ import type { InvoiceFormJson } from './types';
 const saved: InvoiceFormJson = {
 	customerId: 3,
 	vehicleId: 7,
+	version: 4,
+	customerVersion: 2,
+	vehicleVersion: 1,
 	customerName: 'Jordan Example',
 	customerPhone: null,
 	customerEmail: null,
@@ -87,7 +90,7 @@ describe('toPayload', () => {
 });
 
 describe('customer and vehicle ids', () => {
-	const customer = { id: 9, name: 'Sam Rivera', phone: null, email: 'sam@example.com', address: null, vehicleCount: 1 };
+	const customer = { id: 9, name: 'Sam Rivera', phone: null, email: 'sam@example.com', address: null, vehicleCount: 1, version: 5 };
 
 	it('are carried from the saved form into the payload', () => {
 		expect(toPayload(toFields(saved))).toMatchObject({ customerId: 3, vehicleId: 7 });
@@ -107,11 +110,34 @@ describe('customer and vehicle ids', () => {
 
 	it('follow the picked vehicle and are cleared with it', () => {
 		const picked = pickVehicle(toFields(saved), {
-			id: 8, year: null, make: 'Ford', model: null, trim: null, plate: 'ABC', vin: null, description: 'Ford',
+			id: 8, year: null, make: 'Ford', model: null, trim: null, plate: 'ABC', vin: null, description: 'Ford', version: 6,
 		});
 		expect(picked).toMatchObject({ vehicleId: 8, vehicleYear: '', vehicleMake: 'Ford', vehiclePlate: 'ABC' });
 		expect(clearVehicle(picked)).toMatchObject({ customerId: 3, vehicleId: null, vehicleMake: '' });
 		expect(newCustomer(picked)).toMatchObject({ customerId: null, vehicleId: null, customerName: '', odometer: '' });
+	});
+});
+
+describe('record versions', () => {
+	const customer = { id: 9, name: 'Sam Rivera', phone: null, email: null, address: null, vehicleCount: 1, version: 5 };
+	const vehicle = { id: 8, year: null, make: 'Ford', model: null, trim: null, plate: null, vin: null, description: 'Ford', version: 6 };
+
+	it('are carried from the saved form into the payload', () => {
+		expect(toPayload(toFields(saved))).toMatchObject({ version: 4, customerVersion: 2, vehicleVersion: 1 });
+	});
+
+	it('are taken from a picked customer and vehicle, keeping the invoice\'s own', () => {
+		const picked = pickVehicle(pickCustomer(toFields(saved), customer), vehicle);
+		expect(toPayload(picked)).toMatchObject({ version: 4, customerVersion: 5, vehicleVersion: 6 });
+	});
+
+	it('drop the vehicle\'s when another customer is picked', () => {
+		expect(pickCustomer(toFields(saved), customer)).toMatchObject({ customerVersion: 5, vehicleVersion: null });
+	});
+
+	it('are cleared with a new customer, a new vehicle or none', () => {
+		expect(clearVehicle(toFields(saved))).toMatchObject({ version: 4, customerVersion: 2, vehicleVersion: null });
+		expect(newCustomer(toFields(saved))).toMatchObject({ version: 4, customerVersion: null, vehicleVersion: null });
 	});
 });
 

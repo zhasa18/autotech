@@ -9,10 +9,13 @@ import java.util.Optional;
 
 import com.autotech.common.FieldValidationException;
 import com.autotech.common.Money;
+import com.autotech.common.StaleDataException;
 import com.autotech.customer.Customer;
 import com.autotech.customer.CustomerRepository;
 import com.autotech.vehicle.Vehicle;
 import com.autotech.vehicle.VehicleRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -27,11 +30,14 @@ public class InvoiceService {
 
 	private final InvoiceRepository invoiceRepository;
 
+	private final EntityManager entityManager;
+
 	public InvoiceService(CustomerRepository customerRepository, VehicleRepository vehicleRepository,
-			InvoiceRepository invoiceRepository) {
+			InvoiceRepository invoiceRepository, EntityManager entityManager) {
 		this.customerRepository = customerRepository;
 		this.vehicleRepository = vehicleRepository;
 		this.invoiceRepository = invoiceRepository;
+		this.entityManager = entityManager;
 	}
 
 	@Transactional
@@ -49,6 +55,10 @@ public class InvoiceService {
 	@Transactional
 	public void update(long id, InvoiceForm form) {
 		var invoice = invoiceRepository.findWithDetailsById(id).orElseThrow(() -> new InvoiceNotFoundException(id));
+		requireCurrentVersion(form, invoice);
+		// Raises the version even if only line items change, which by itself would leave
+		// the invoice row alone and let another stale form save over them.
+		this.entityManager.lock(invoice, LockModeType.OPTIMISTIC_FORCE_INCREMENT);
 
 		// Customers and vehicles are shared between invoices, and this invoice's copy of
 		// their details may be older than the shared records. So while it stays on the
@@ -97,13 +107,28 @@ public class InvoiceService {
 			.map(view -> new InvoicePrintView(view, PrintLayout.paginate(view.lineItems())));
 	}
 
+	private static void requireCurrentVersion(InvoiceForm form, Invoice invoice) {
+		if (form.getVersion() == null) {
+			throw new FieldValidationException("version", "Reload the page, then save again");
+		}
+		if (form.getVersion().longValue() != invoice.getVersion()) {
+			throw StaleDataException.invoice();
+		}
+	}
+
 	// Finds or creates the customer and vehicle the form names and writes the form's
-	// details to them. Both ids are checked before anything is changed. The invoice is
-	// the one being updated, or null for a new one.
+	// details to them. Both ids and versions are checked before anything is changed. The
+	// invoice is the one being updated, or null for a new one.
 	private Parties saveParties(InvoiceForm form, Invoice invoice) {
 		var existingCustomer = form.getCustomerId() == null ? null : customerRepository.findById(form.getCustomerId())
 			.orElseThrow(() -> new FieldValidationException("customerId", "Customer not found"));
 		var existingVehicle = form.getVehicleId() == null ? null : findVehicle(form.getVehicleId(), existingCustomer);
+		if (existingCustomer != null && !Objects.equals(form.getCustomerVersion(), existingCustomer.getVersion())) {
+			throw StaleDataException.customer();
+		}
+		if (existingVehicle != null && !Objects.equals(form.getVehicleVersion(), existingVehicle.getVersion())) {
+			throw StaleDataException.vehicle();
+		}
 
 		var customerDetails = new CustomerSnapshot(form.getCustomerName().trim(), blankToNull(form.getCustomerPhone()),
 				blankToNull(form.getCustomerEmail()), blankToNull(form.getCustomerAddress()));
@@ -232,8 +257,13 @@ public class InvoiceService {
 		var customer = invoice.getCustomerSnapshot();
 		var vehicle = invoice.getVehicleSnapshot();
 		var form = new InvoiceForm();
+		form.setVersion(invoice.getVersion());
 		form.setCustomerId(invoice.getCustomer().getId());
-		form.setVehicleId(invoice.getVehicle() == null ? null : invoice.getVehicle().getId());
+		form.setCustomerVersion(invoice.getCustomer().getVersion());
+		if (invoice.getVehicle() != null) {
+			form.setVehicleId(invoice.getVehicle().getId());
+			form.setVehicleVersion(invoice.getVehicle().getVersion());
+		}
 		form.setCustomerName(customer.name());
 		form.setCustomerPhone(customer.phone());
 		form.setCustomerEmail(customer.email());

@@ -1,12 +1,12 @@
 package com.autotech.invoice;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 import com.autotech.TestcontainersConfiguration;
 import com.autotech.customer.CustomerRepository;
@@ -24,9 +25,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 // Not @Transactional: each request must commit for real, as it does in production, so
@@ -46,13 +50,20 @@ class InvoiceEditFlowTests {
 
 	private final CustomerRepository customerRepository;
 
+	private final InvoiceService invoiceService;
+
+	private final TransactionTemplate transactionTemplate;
+
 	@Autowired
 	InvoiceEditFlowTests(MockMvc mockMvc, InvoiceRepository invoiceRepository, VehicleRepository vehicleRepository,
-			CustomerRepository customerRepository) {
+			CustomerRepository customerRepository, InvoiceService invoiceService,
+			TransactionTemplate transactionTemplate) {
 		this.mockMvc = mockMvc;
 		this.invoiceRepository = invoiceRepository;
 		this.vehicleRepository = vehicleRepository;
 		this.customerRepository = customerRepository;
+		this.invoiceService = invoiceService;
+		this.transactionTemplate = transactionTemplate;
 	}
 
 	// Foreign keys point from invoice to vehicle and customer, so delete in that order.
@@ -90,20 +101,30 @@ class InvoiceEditFlowTests {
 	}
 
 	private long createInvoice(String customerName) throws Exception {
-		var body = mockMvc
-			.perform(post("/api/invoices").with(user("staff"))
-				.with(csrf())
-				.contentType(MediaType.APPLICATION_JSON)
-				.content(JSON.writeValueAsString(twoLineInvoice(customerName))))
-			.andExpect(status().isCreated())
+		var body = create(twoLineInvoice(customerName)).andExpect(status().isCreated())
 			.andReturn()
 			.getResponse()
 			.getContentAsString();
 		return JSON.readTree(body).get("id").asLong();
 	}
 
+	private ResultActions create(Map<String, Object> invoice) throws Exception {
+		return mockMvc.perform(post("/api/invoices").with(user("staff"))
+			.with(csrf())
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(JSON.writeValueAsString(invoice)));
+	}
+
+	// Saves as a form loaded just now would, unless the test says which version it has.
 	private ResultActions update(long id, Map<String, Object> invoice) throws Exception {
-		return mockMvc.perform(put("/api/invoices/" + id).with(user("staff"))
+		var body = new LinkedHashMap<>(invoice);
+		body.putIfAbsent("version", invoiceRepository.findById(id).map(Invoice::getVersion).orElse(0L));
+		return put(id, body);
+	}
+
+	private ResultActions put(long id, Map<String, Object> invoice) throws Exception {
+		return mockMvc.perform(MockMvcRequestBuilders.put("/api/invoices/" + id)
+			.with(user("staff"))
 			.with(csrf())
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(JSON.writeValueAsString(invoice)));
@@ -249,6 +270,8 @@ class InvoiceEditFlowTests {
 		var invoice = twoLineInvoice(customerName);
 		invoice.put("customerId", form.get("customerId").asLong());
 		invoice.put("vehicleId", form.get("vehicleId").asLong());
+		invoice.put("customerVersion", form.get("customerVersion").asLong());
+		invoice.put("vehicleVersion", form.get("vehicleVersion").asLong());
 		return invoice;
 	}
 
@@ -279,6 +302,167 @@ class InvoiceEditFlowTests {
 			.andExpect(jsonPath("$.errors.vehicleId").value("Vehicle not found"));
 
 		show(id).andExpect(jsonPath("$.customerName").value("Jordan Example"));
+	}
+
+	// Exactly what the edit page loads and sends back.
+	@SuppressWarnings("unchecked")
+	private Map<String, Object> loadForm(long id) throws Exception {
+		var body = mockMvc.perform(get("/api/invoices/" + id + "/form").with(user("staff")))
+			.andExpect(status().isOk())
+			.andReturn()
+			.getResponse()
+			.getContentAsString();
+		return JSON.convertValue(JSON.readTree(body).get("form"), LinkedHashMap.class);
+	}
+
+	private String savedState(long id) throws Exception {
+		return show(id).andReturn().getResponse().getContentAsString() + loadForm(id) + customerRepository.count()
+				+ vehicleRepository.count() + invoiceRepository.count();
+	}
+
+	private static void expectConflict(ResultActions result, String changed) throws Exception {
+		result.andExpect(status().isConflict())
+			.andExpect(jsonPath("$.title").value("This " + changed + " was changed by someone else"));
+	}
+
+	@Test
+	void savingFromAStaleFormIsRejectedAndChangesNothing() throws Exception {
+		long id = createInvoice("Jordan Example");
+		var firstTab = loadForm(id);
+		var secondTab = loadForm(id);
+		firstTab.put("notes", "First");
+		put(id, firstTab).andExpect(status().isNoContent());
+		var before = savedState(id);
+
+		secondTab.put("customerName", "Casey Sample");
+		secondTab.put("vehicleMake", "Toyota");
+		lines(secondTab).remove(1);
+		expectConflict(put(id, secondTab), "invoice");
+
+		assertThat(savedState(id)).isEqualTo(before);
+	}
+
+	@Test
+	void aSaveThatChangesOnlyALineItemStillMakesOtherFormsStale() throws Exception {
+		long id = createInvoice("Jordan Example");
+		var firstTab = loadForm(id);
+		var secondTab = loadForm(id);
+		lines(firstTab).get(0).put("description", "Rear bumper cover");
+		put(id, firstTab).andExpect(status().isNoContent());
+
+		secondTab.put("notes", "Second");
+		expectConflict(put(id, secondTab), "invoice");
+
+		show(id).andExpect(jsonPath("$.lineItems[0].description").value("Rear bumper cover"))
+			.andExpect(jsonPath("$.notes").value(nullValue()));
+	}
+
+	@Test
+	void everySuccessfulSaveRaisesTheInvoiceVersion() throws Exception {
+		long id = createInvoice("Jordan Example");
+		long version = invoiceRepository.findById(id).orElseThrow().getVersion();
+
+		put(id, loadForm(id)).andExpect(status().isNoContent());
+
+		assertThat(invoiceRepository.findById(id).orElseThrow().getVersion()).isGreaterThan(version);
+		put(id, loadForm(id)).andExpect(status().isNoContent());
+	}
+
+	private void changeCustomerElsewhere() {
+		var customer = customerRepository.findAll().get(0);
+		customer.update(customer.getName(), "555-0199", null, null);
+		customerRepository.save(customer);
+	}
+
+	private void changeVehicleElsewhere() {
+		var vehicle = vehicleRepository.findAll().get(0);
+		vehicle.update(null, "Honda", "Accord", null, "NEW222", null);
+		vehicleRepository.save(vehicle);
+	}
+
+	private void assertStaleRecordIsRejected(Runnable change, String changed) throws Exception {
+		long id = createInvoice("Jordan Example");
+		var edit = loadForm(id);
+		var repeatVisit = savedInvoice(id, "Casey Sample");
+		change.run();
+		var before = savedState(id);
+
+		edit.put("notes", "Stale");
+		expectConflict(put(id, edit), changed);
+		expectConflict(create(repeatVisit), changed);
+
+		assertThat(savedState(id)).isEqualTo(before);
+	}
+
+	@Test
+	void aCustomerChangedSinceItWasLoadedIsRejectedOnCreateAndUpdate() throws Exception {
+		assertStaleRecordIsRejected(this::changeCustomerElsewhere, "customer");
+	}
+
+	@Test
+	void aVehicleChangedSinceItWasLoadedIsRejectedOnCreateAndUpdate() throws Exception {
+		assertStaleRecordIsRejected(this::changeVehicleElsewhere, "vehicle");
+	}
+
+	@Test
+	void aPickedRecordWithoutItsVersionIsRejected() throws Exception {
+		long id = createInvoice("Jordan Example");
+
+		var noCustomerVersion = savedInvoice(id, "Casey Sample");
+		noCustomerVersion.remove("customerVersion");
+		expectConflict(create(noCustomerVersion), "customer");
+
+		var noVehicleVersion = savedInvoice(id, "Casey Sample");
+		noVehicleVersion.remove("vehicleVersion");
+		expectConflict(update(id, noVehicleVersion), "vehicle");
+
+		assertThat(invoiceRepository.count()).isEqualTo(1);
+	}
+
+	@Test
+	void aCurrentPickedCustomerAndVehicleCanBeUsedOnANewInvoice() throws Exception {
+		long id = createInvoice("Jordan Example");
+		changeCustomerElsewhere();
+		changeVehicleElsewhere();
+
+		create(savedInvoice(id, "Casey Sample")).andExpect(status().isCreated());
+
+		assertThat(customerRepository.count()).isEqualTo(1);
+		assertThat(vehicleRepository.count()).isEqualTo(1);
+	}
+
+	@Test
+	void updateWithoutTheInvoiceVersionIsReportedAgainstIt() throws Exception {
+		long id = createInvoice("Jordan Example");
+
+		put(id, twoLineInvoice("Casey Sample")).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.errors.version").exists());
+
+		show(id).andExpect(jsonPath("$.customerName").value("Jordan Example"));
+	}
+
+	// The other save commits after this one has passed the version check.
+	@Test
+	void aSaveOvertakenBeforeItCommitsFails() throws Exception {
+		long id = createInvoice("Jordan Example");
+		var slow = invoiceService.findForm(id).orElseThrow();
+		slow.getLineItems().get(0).setDescription("Slow");
+		var fast = loadForm(id);
+		lines(fast).get(0).put("description", "Fast");
+
+		assertThatThrownBy(() -> transactionTemplate.executeWithoutResult(transaction -> {
+			invoiceService.update(id, slow);
+			CompletableFuture.runAsync(() -> {
+				try {
+					put(id, fast).andExpect(status().isNoContent());
+				}
+				catch (Exception ex) {
+					throw new IllegalStateException(ex);
+				}
+			}).join();
+		})).isInstanceOf(OptimisticLockingFailureException.class);
+
+		show(id).andExpect(jsonPath("$.lineItems[0].description").value("Fast"));
 	}
 
 	@Test

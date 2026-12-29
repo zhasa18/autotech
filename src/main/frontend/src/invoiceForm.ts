@@ -28,6 +28,10 @@ export interface InvoiceFields {
 	/** The saved customer and vehicle picked on the form; null means a new one. */
 	customerId: number | null;
 	vehicleId: number | null;
+	/** Versions of the invoice and the picked records, sent back unchanged. */
+	version: number | null;
+	customerVersion: number | null;
+	vehicleVersion: number | null;
 	customerName: string;
 	customerPhone: string;
 	customerEmail: string;
@@ -61,6 +65,9 @@ export function toFields(json: InvoiceFormJson): InvoiceFields {
 	return {
 		customerId: json.customerId,
 		vehicleId: json.vehicleId,
+		version: json.version,
+		customerVersion: json.customerVersion,
+		vehicleVersion: json.vehicleVersion,
 		customerName: text(json.customerName),
 		customerPhone: text(json.customerPhone),
 		customerEmail: text(json.customerEmail),
@@ -96,6 +103,9 @@ export function toPayload(fields: InvoiceFields): InvoiceFormJson {
 	return {
 		customerId: fields.customerId,
 		vehicleId: fields.vehicleId,
+		version: fields.version,
+		customerVersion: fields.customerVersion,
+		vehicleVersion: fields.vehicleVersion,
 		customerName: fields.customerName,
 		customerPhone: fields.customerPhone,
 		customerEmail: orNull(fields.customerEmail),
@@ -126,6 +136,7 @@ export function toPayload(fields: InvoiceFields): InvoiceFormJson {
 
 const noVehicle = {
 	vehicleId: null,
+	vehicleVersion: null,
 	vehicleYear: '',
 	vehicleMake: '',
 	vehicleModel: '',
@@ -143,6 +154,7 @@ export function pickCustomer(fields: InvoiceFields, customer: CustomerSearchResu
 		...fields,
 		...(fields.vehicleId === null ? {} : noVehicle),
 		customerId: customer.id,
+		customerVersion: customer.version,
 		customerName: customer.name,
 		customerPhone: text(customer.phone),
 		customerEmail: text(customer.email),
@@ -155,6 +167,7 @@ export function newCustomer(fields: InvoiceFields): InvoiceFields {
 		...fields,
 		...noVehicle,
 		customerId: null,
+		customerVersion: null,
 		customerName: '',
 		customerPhone: '',
 		customerEmail: '',
@@ -166,6 +179,7 @@ export function pickVehicle(fields: InvoiceFields, vehicle: CustomerVehicle): In
 	return {
 		...fields,
 		vehicleId: vehicle.id,
+		vehicleVersion: vehicle.version,
 		vehicleYear: text(vehicle.year),
 		vehicleMake: text(vehicle.make),
 		vehicleModel: text(vehicle.model),

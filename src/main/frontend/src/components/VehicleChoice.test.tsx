@@ -8,7 +8,7 @@ import type { CustomerVehicle } from '../types';
 import { VehicleChoice } from './VehicleChoice';
 
 const civic: CustomerVehicle = {
-	id: 7, year: 2018, make: 'Honda', model: 'Civic', trim: null, plate: 'LKT4821', vin: null, description: '2018 Honda Civic',
+	id: 7, year: 2018, make: 'Honda', model: 'Civic', trim: null, plate: 'LKT4821', vin: null, description: '2018 Honda Civic', version: 0,
 };
 
 const blank = {
