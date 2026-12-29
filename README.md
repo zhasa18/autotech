@@ -40,6 +40,8 @@ For day-to-day development, use `./start.sh` instead. It starts Postgres, the ap
 
 Database settings can be overridden with `DB_URL`, `DB_USERNAME` and `DB_PASSWORD`. The defaults are for local development only.
 
+Sign-in is refused for up to 15 minutes to an address that fails 5 times within 15 minutes. The count is kept in memory, so restarting the app clears it.
+
 ## Run with Docker
 
 This runs the database and the app in containers, so only Docker is needed.
@@ -57,7 +59,7 @@ Open http://localhost:8080 and sign in with `APP_USERNAME` and `APP_PASSWORD` fr
 
 `DB_USERNAME` and `DB_PASSWORD` take effect only when the database is first created. If the `autotech-db` volume already exists, for example from development, keep the values it was created with (`autotech` by default).
 
-The app only accepts connections from this computer. To reach it from other devices, change `127.0.0.1:${APP_PORT:-8080}:8080` in `compose.yaml` to `${APP_PORT:-8080}:8080`. The app is served over plain HTTP and does not limit login attempts, so before you do:
+The app only accepts connections from this computer. To reach it from other devices, change `127.0.0.1:${APP_PORT:-8080}:8080` in `compose.yaml` to `${APP_PORT:-8080}:8080`. The app is served over plain HTTP. Sign-in attempts are limited per client address (per /64 network for IPv6), so if every device shows up as one address, as in some Docker setups, one device's failed attempts can lock out the others: fail a sign-in from a second device and check the address logged in `docker compose logs app`. Before you do:
 
 - Use a long, unique `APP_PASSWORD`.
 - Only do it on the shop's own private network: never on guest or shared Wi-Fi, and never forward the port from the router to the internet.
