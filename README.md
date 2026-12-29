@@ -40,6 +40,30 @@ For day-to-day development, use `./start.sh` instead. It starts Postgres, the ap
 
 Database settings can be overridden with `DB_URL`, `DB_USERNAME` and `DB_PASSWORD`. The defaults are for local development only.
 
+## Run with Docker
+
+This runs the database and the app in containers, so only Docker is needed.
+
+```bash
+cp .env.example .env    # then edit .env: set APP_PASSWORD and change DB_PASSWORD
+docker compose up --build -d
+```
+
+Open http://localhost:8080 and sign in with `APP_USERNAME` and `APP_PASSWORD` from `.env`. The app does not start without `APP_PASSWORD`; `docker compose logs app` shows why.
+
+- Stop: `docker compose down`. The data is kept in the `autotech-db` volume.
+- Update: `git pull && docker compose up --build -d`.
+- **Delete all data:** `docker compose down -v` removes the volume with every customer, vehicle and invoice. It cannot be undone.
+
+`DB_USERNAME` and `DB_PASSWORD` take effect only when the database is first created. If the `autotech-db` volume already exists, for example from development, keep the values it was created with (`autotech` by default).
+
+The app only accepts connections from this computer. To reach it from other devices, change `127.0.0.1:${APP_PORT:-8080}:8080` in `compose.yaml` to `${APP_PORT:-8080}:8080`. The app is served over plain HTTP and does not limit login attempts, so before you do:
+
+- Use a long, unique `APP_PASSWORD`.
+- Only do it on the shop's own private network: never on guest or shared Wi-Fi, and never forward the port from the router to the internet.
+- Docker-published ports usually bypass host firewalls such as `ufw`, so don't count on one to block other devices.
+- For anything beyond a trusted local network, put an HTTPS reverse proxy (for example Caddy) in front of the app.
+
 ## Working on the frontend
 
 `./start.sh` already runs the Vite dev server. To run it by hand instead, start the Spring Boot app, then in a second terminal:

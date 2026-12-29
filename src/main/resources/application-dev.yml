@@ -1,4 +1,11 @@
 spring:
+  docker:
+    compose:
+      # Only the database: the app service in compose.yaml is for running without a JDK.
+      start:
+        arguments: [postgres]
+      stop:
+        arguments: [postgres]
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/autotech}
     username: ${DB_USERNAME:autotech}

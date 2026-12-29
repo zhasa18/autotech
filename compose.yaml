@@ -3,17 +3,39 @@ services:
     image: 'postgres:16'
     environment:
       - 'POSTGRES_DB=autotech'
-      - 'POSTGRES_USER=autotech'
-      - 'POSTGRES_PASSWORD=autotech'
+      - 'POSTGRES_USER=${DB_USERNAME:-autotech}'
+      - 'POSTGRES_PASSWORD=${DB_PASSWORD:-autotech}'
     ports:
-      - '127.0.0.1:5432:5432'
+      - '127.0.0.1:${DB_PORT:-5432}:5432'
     volumes:
       - 'autotech-db:/var/lib/postgresql/data'
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U autotech -d autotech']
+      # $$ leaves the variable for the shell in the container to expand.
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d autotech']
       interval: 5s
       timeout: 5s
       retries: 10
+    labels:
+      org.springframework.boot.ignore: 'true'
+
+  # The whole app, for running without a JDK: docker compose up --build
+  # ./start.sh and ./mvnw spring-boot:run start only postgres and run the app on the host.
+  app:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - 'DB_URL=jdbc:postgresql://postgres:5432/autotech'
+      - 'DB_USERNAME=${DB_USERNAME:-autotech}'
+      - 'DB_PASSWORD=${DB_PASSWORD:-autotech}'
+      - 'SPRING_SECURITY_USER_NAME=${APP_USERNAME:-staff}'
+      # Not ${APP_PASSWORD:?}: Compose checks that for every command, including postgres-only ones.
+      # The image itself refuses to start while it is empty.
+      - 'SPRING_SECURITY_USER_PASSWORD=${APP_PASSWORD:-}'
+    ports:
+      - '127.0.0.1:${APP_PORT:-8080}:8080'
+    restart: unless-stopped
     labels:
       org.springframework.boot.ignore: 'true'
 
