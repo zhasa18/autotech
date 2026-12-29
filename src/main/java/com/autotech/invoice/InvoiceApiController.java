@@ -64,7 +64,7 @@ public class InvoiceApiController {
 	}
 
 	private static PageRequest pageRequest(int page) {
-		return PageRequest.of(Math.max(page, 0), PAGE_SIZE, Sort.by(Sort.Direction.DESC, "invoiceNumber"));
+		return PageRequest.of(Math.max(page, 0), PAGE_SIZE, Sort.by(Sort.Direction.DESC, Invoice::getInvoiceNumber));
 	}
 
 	// Starting values for the new-invoice form. Today's date comes from the shop's clock
