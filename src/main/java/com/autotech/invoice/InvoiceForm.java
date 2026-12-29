@@ -30,6 +30,14 @@ public class InvoiceForm {
 
 	private Long vehicleId;
 
+	// The versions of the invoice and of the picked records as the form loaded them, so
+	// that saving a stale form is rejected. The invoice's is null for a new one.
+	private Long version;
+
+	private Long customerVersion;
+
+	private Long vehicleVersion;
+
 	@NotBlank
 	@Size(max = 200)
 	private String customerName;
@@ -80,10 +88,10 @@ public class InvoiceForm {
 	@Size(max = 1000)
 	private String notes;
 
-	@Valid
+	// Each element is validated, and a null element is an error rather than a crash.
 	@NotEmpty(message = "Add at least one line item")
 	@Size(max = 100, message = "An invoice can have at most 100 line items")
-	private List<LineItemForm> lineItems = new ArrayList<>();
+	private List<@NotNull(message = "Remove the empty line") @Valid LineItemForm> lineItems = new ArrayList<>();
 
 	public InvoiceForm() {
 	}
@@ -123,6 +131,30 @@ public class InvoiceForm {
 
 	public void setVehicleId(Long vehicleId) {
 		this.vehicleId = vehicleId;
+	}
+
+	public Long getVersion() {
+		return version;
+	}
+
+	public void setVersion(Long version) {
+		this.version = version;
+	}
+
+	public Long getCustomerVersion() {
+		return customerVersion;
+	}
+
+	public void setCustomerVersion(Long customerVersion) {
+		this.customerVersion = customerVersion;
+	}
+
+	public Long getVehicleVersion() {
+		return vehicleVersion;
+	}
+
+	public void setVehicleVersion(Long vehicleVersion) {
+		this.vehicleVersion = vehicleVersion;
 	}
 
 	public String getCustomerName() {

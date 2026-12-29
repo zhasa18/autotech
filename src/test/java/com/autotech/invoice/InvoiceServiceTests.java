@@ -465,6 +465,8 @@ class InvoiceServiceTests {
 		var form = form("Honda", null, null, List.of(part("Bolt", "1", "1.00")));
 		form.setCustomerId(saved.getCustomerId());
 		form.setVehicleId(saved.getVehicleId());
+		form.setCustomerVersion(saved.getCustomerVersion());
+		form.setVehicleVersion(saved.getVehicleVersion());
 		form.setCustomerPhone(phone);
 		form.setVehiclePlate(plate);
 		return form;
@@ -610,6 +612,8 @@ class InvoiceServiceTests {
 		var edited = savedForm(old);
 		edited.setCustomerId(target.getCustomerId());
 		edited.setVehicleId(target.getVehicleId());
+		edited.setCustomerVersion(target.getCustomerVersion());
+		edited.setVehicleVersion(target.getVehicleVersion());
 
 		var invoice = updateAndReload(old, edited);
 
@@ -643,6 +647,8 @@ class InvoiceServiceTests {
 		var edited = savedForm(first);
 		edited.setCustomerId(target.getCustomerId());
 		edited.setVehicleId(target.getVehicleId());
+		edited.setCustomerVersion(target.getCustomerVersion());
+		edited.setVehicleVersion(target.getVehicleVersion());
 		edited.setCustomerName(target.getCustomerName());
 		edited.setVehicleMake(target.getVehicleMake());
 
@@ -678,6 +684,7 @@ class InvoiceServiceTests {
 		var other = savedForm(invoiceService.create(form(null, null, null, List.of(part("Bolt", "1", "1.00")))));
 		var form = repeatForm(saved, "555-0199", "NEW222");
 		form.setCustomerId(other.getCustomerId());
+		form.setCustomerVersion(other.getCustomerVersion());
 
 		assertFieldError(form, "vehicleId", "Vehicle does not belong to this customer");
 		form.setCustomerId(null);

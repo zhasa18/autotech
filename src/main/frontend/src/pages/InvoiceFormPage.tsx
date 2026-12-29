@@ -42,6 +42,12 @@ type EditResponse = { formattedNumber: string | null; form: InvoiceFormJson };
 
 /** New invoice (/invoices/new) and edit invoice (/invoices/:id/edit). */
 export default function InvoiceFormPage() {
+	// A new key starts over: the form and the pickers' lists are all fetched again.
+	const [reloads, setReloads] = useState(0);
+	return <InvoiceEditor key={reloads} onReload={() => setReloads(reloads + 1)} />;
+}
+
+function InvoiceEditor({ onReload }: { onReload(): void }) {
 	const { id } = useParams();
 	const editing = id !== undefined;
 	const { data, error: loadError } = useApi<EditResponse | InvoiceFormJson>(
@@ -54,6 +60,8 @@ export default function InvoiceFormPage() {
 	const [fields, setFields] = useState<InvoiceFields | null>(null);
 	const [errors, setErrors] = useState<Record<string, string>>({});
 	const [saveError, setSaveError] = useState<string | null>(null);
+	// Set when the server rejected the save because something changed in the meantime.
+	const [conflict, setConflict] = useState<ApiError | null>(null);
 	const [saving, setSaving] = useState(false);
 	const alertRef = useRef<HTMLDivElement>(null);
 	const navigate = useNavigate();
@@ -63,14 +71,15 @@ export default function InvoiceFormPage() {
 			setFields(toFields('form' in data ? data.form : data));
 			setErrors({});
 			setSaveError(null);
+			setConflict(null);
 		}
 	}, [data]);
 
 	useEffect(() => {
-		if (saveError) {
+		if (saveError || conflict) {
 			alertRef.current?.scrollIntoView({ block: 'center' });
 		}
-	}, [saveError]);
+	}, [saveError, conflict]);
 
 	if (loadError instanceof ApiError && loadError.status === 404) {
 		return <NotFoundPage />;
@@ -120,6 +129,7 @@ export default function InvoiceFormPage() {
 	async function save(event: FormEvent) {
 		event.preventDefault();
 		setSaving(true);
+		setConflict(null);
 		try {
 			const payload = toPayload(fields!);
 			let savedId = id;
@@ -135,6 +145,10 @@ export default function InvoiceFormPage() {
 			if (e instanceof ApiError && e.status === 400) {
 				setErrors(e.errors);
 				setSaveError('Please fix the highlighted fields.');
+			}
+			else if (e instanceof ApiError && e.status === 409) {
+				setSaveError(null);
+				setConflict(e);
 			}
 			else if (e instanceof ApiError && e.status === 404) {
 				setSaveError('This invoice no longer exists.');
@@ -181,6 +195,15 @@ export default function InvoiceFormPage() {
 				<div className="space-y-5">
 					<div ref={alertRef} className="empty:hidden">
 						{saveError && <Alert kind="error">{saveError}</Alert>}
+						{conflict && (
+							<Alert kind="error">
+								<p className="font-semibold">{conflict.message}</p>
+								<p>{conflict.detail}</p>
+								<button type="button" onClick={onReload} className={secondaryButton + ' mt-3'}>
+									Reload latest
+								</button>
+							</Alert>
+						)}
 					</div>
 
 					<Box title="1. Customer" bodyClassName="space-y-4 p-4">

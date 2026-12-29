@@ -5,9 +5,14 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 
+import com.autotech.common.StaleDataException;
 import com.autotech.settings.ShopSettingsService;
 import com.autotech.settings.ShopSettingsView;
+import jakarta.persistence.OptimisticLockException;
 import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -26,11 +31,14 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * JSON API behind the React invoice pages. Validation failures answer 400 with an
- * {@code errors} map (see ApiExceptionHandler); an unknown id answers 404.
+ * {@code errors} map (see ApiExceptionHandler); an unknown id answers 404, and a save
+ * from a stale form answers 409.
  */
 @RestController
 @RequestMapping("/api/invoices")
 public class InvoiceApiController {
+
+	private static final Logger log = LoggerFactory.getLogger(InvoiceApiController.class);
 
 	static final int PAGE_SIZE = 25;
 
@@ -50,6 +58,15 @@ public class InvoiceApiController {
 	@ResponseStatus(HttpStatus.NOT_FOUND)
 	ProblemDetail invoiceNotFound(InvoiceNotFoundException ex) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+	}
+
+	// Another save committed between the version checks and this one's commit. It may
+	// have changed the invoice, its customer or its vehicle.
+	@ExceptionHandler({ OptimisticLockingFailureException.class, OptimisticLockException.class })
+	@ResponseStatus(HttpStatus.CONFLICT)
+	ProblemDetail concurrentSave(RuntimeException ex) {
+		log.debug("Save rejected by a concurrent change", ex);
+		return StaleDataException.concurrentSave().toProblemDetail();
 	}
 
 	// A page past the end returns the last page, so deleting or a stale link never shows

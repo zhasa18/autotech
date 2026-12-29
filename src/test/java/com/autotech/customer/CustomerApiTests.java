@@ -67,7 +67,8 @@ class CustomerApiTests {
 		search("gONZ").andExpect(jsonPath("$[*].name", contains("Maria Gonzalez")))
 			.andExpect(jsonPath("$[0].id").value(this.maria.getId()))
 			.andExpect(jsonPath("$[0].phone").value("(512) 555-0187"))
-			.andExpect(jsonPath("$[0].vehicleCount").value(2));
+			.andExpect(jsonPath("$[0].vehicleCount").value(2))
+			.andExpect(jsonPath("$[0].version").value(this.maria.getVersion()));
 		search("555-01").andExpect(jsonPath("$[*].name", contains("Maria Gonzalez")));
 		search("5125550187").andExpect(jsonPath("$[*].name", contains("Maria Gonzalez")));
 		search("JAMES42@").andExpect(jsonPath("$[*].name", contains("James Whitfield")))
@@ -114,6 +115,7 @@ class CustomerApiTests {
 			.andExpect(jsonPath("$", hasSize(2)))
 			.andExpect(jsonPath("$[0].description").value("2018 Honda Civic"))
 			.andExpect(jsonPath("$[0].plate").value("LKT4821"))
+			.andExpect(jsonPath("$[0].version").value(0))
 			.andExpect(jsonPath("$[1].description").value(nullValue()));
 	}
 

@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -14,6 +15,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -30,6 +32,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import com.autotech.common.SecurityConfig;
+import com.autotech.common.StaleDataException;
 import com.autotech.settings.ShopSettingsService;
 import com.autotech.settings.ShopSettingsView;
 import org.junit.jupiter.api.Test;
@@ -39,6 +42,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -198,6 +202,12 @@ class InvoiceApiControllerTests {
 		mockMvc.perform(create(invoiceJson("lineItems", "[]")))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.errors.lineItems").value("Add at least one line item"));
+	}
+
+	@Test
+	void aNullLineItemIsRejectedNotACrash() throws Exception {
+		mockMvc.perform(create(invoiceJson("lineItems", "[null]"))).andExpect(status().isBadRequest());
+		then(invoiceService).shouldHaveNoInteractions();
 	}
 
 	@Test
@@ -408,6 +418,29 @@ class InvoiceApiControllerTests {
 	void invalidUpdateChangesNothing() throws Exception {
 		mockMvc.perform(update(7, invoiceJson("customerName", "\"\""))).andExpect(status().isBadRequest());
 		verifyNoInteractions(invoiceService);
+	}
+
+	@Test
+	void staleUpdateIsAConflictProblemDetail() throws Exception {
+		doThrow(StaleDataException.customer()).when(invoiceService).update(anyLong(), any(InvoiceForm.class));
+
+		mockMvc.perform(update(7, invoiceJson()))
+			.andExpect(status().isConflict())
+			.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+			.andExpect(jsonPath("$.status").value(409))
+			.andExpect(jsonPath("$.title").value("This customer was changed by someone else"))
+			.andExpect(jsonPath("$.detail").value("Their details changed after you loaded them. "
+					+ "Reload to see the latest version, then make your change again."));
+	}
+
+	@Test
+	void aSaveThatLosesARaceAtCommitIsAConflict() throws Exception {
+		doThrow(new OptimisticLockingFailureException("row changed")).when(invoiceService)
+			.update(anyLong(), any(InvoiceForm.class));
+
+		mockMvc.perform(update(7, invoiceJson()))
+			.andExpect(status().isConflict())
+			.andExpect(jsonPath("$.title").value("Someone else saved a change at the same time"));
 	}
 
 	@Test

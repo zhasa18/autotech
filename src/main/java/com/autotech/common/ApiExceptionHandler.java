@@ -21,7 +21,7 @@ import tools.jackson.databind.exc.MismatchedInputException;
 /**
  * Turns bad request bodies into a 400 problem detail with an {@code errors} map from
  * field path (for example {@code lineItems[0].unitPrice}) to a message the React form
- * shows next to that field.
+ * shows next to that field, and stale saves into a 409 problem detail.
  */
 @RestControllerAdvice
 class ApiExceptionHandler extends ResponseEntityExceptionHandler {
@@ -48,6 +48,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(FieldValidationException.class)
 	ResponseEntity<ProblemDetail> handleFieldValidation(FieldValidationException ex) {
 		return ResponseEntity.badRequest().body(validationProblem(Map.of(ex.getField(), ex.getMessage())));
+	}
+
+	@ExceptionHandler(StaleDataException.class)
+	ResponseEntity<ProblemDetail> handleStaleData(StaleDataException ex) {
+		return ResponseEntity.status(HttpStatus.CONFLICT).body(ex.toProblemDetail());
 	}
 
 	// A value of the wrong type (such as "abc" for a price) fails while reading the JSON,

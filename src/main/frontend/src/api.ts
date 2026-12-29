@@ -7,10 +7,14 @@ export class ApiError extends Error {
 	/** Field path (such as "lineItems[0].unitPrice") to message, for 400 responses. */
 	readonly errors: Record<string, string>;
 
-	constructor(status: number, message: string, errors: Record<string, string> = {}) {
+	/** The server's longer explanation, when it sends one. */
+	readonly detail?: string;
+
+	constructor(status: number, message: string, errors: Record<string, string> = {}, detail?: string) {
 		super(message);
 		this.status = status;
 		this.errors = errors;
+		this.detail = detail;
 	}
 }
 
@@ -50,7 +54,7 @@ export async function request<T>(method: string, path: string, body?: Body): Pro
 	}
 	if (!response.ok) {
 		const problem = await response.json().catch(() => ({}));
-		throw new ApiError(response.status, problem.title ?? response.statusText, problem.errors ?? {});
+		throw new ApiError(response.status, problem.title ?? response.statusText, problem.errors ?? {}, problem.detail);
 	}
 	if (response.status === 204 || response.headers.get('Content-Length') === '0') {
 		return undefined as T;

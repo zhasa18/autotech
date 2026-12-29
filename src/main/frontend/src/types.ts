@@ -120,6 +120,10 @@ export interface InvoiceFormJson {
 	/** The saved customer and vehicle picked on the form; null means a new one. */
 	customerId: number | null;
 	vehicleId: number | null;
+	/** As loaded, so a stale save is rejected; the invoice's is null for a new one. */
+	version: number | null;
+	customerVersion: number | null;
+	vehicleVersion: number | null;
 	customerName: string | null;
 	customerPhone: string | null;
 	customerEmail: string | null;
@@ -146,6 +150,7 @@ export interface CustomerSearchResult {
 	email: string | null;
 	address: string | null;
 	vehicleCount: number;
+	version: number;
 }
 
 /** CustomerVehicle.java */
@@ -158,6 +163,7 @@ export interface CustomerVehicle {
 	plate: string | null;
 	vin: string | null;
 	description: string | null;
+	version: number;
 }
 
 /** VinDetails.java */

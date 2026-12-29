@@ -8,8 +8,8 @@ import type { CustomerSearchResult } from '../types';
 import { CustomerPicker } from './CustomerPicker';
 
 const customers: CustomerSearchResult[] = [
-	{ id: 1, name: 'Maria Gonzalez', phone: '555-0187', email: null, address: '802 Elm St', vehicleCount: 1 },
-	{ id: 2, name: 'Mario Rossi', phone: null, email: 'mario@example.com', address: null, vehicleCount: 2 },
+	{ id: 1, name: 'Maria Gonzalez', phone: '555-0187', email: null, address: '802 Elm St', vehicleCount: 1, version: 0 },
+	{ id: 2, name: 'Mario Rossi', phone: null, email: 'mario@example.com', address: null, vehicleCount: 2, version: 0 },
 ];
 
 const blank = {
