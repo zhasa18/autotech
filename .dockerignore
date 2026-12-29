@@ -1,0 +1,21 @@
+# Version control, editors and local scripts output
+.git
+.github
+.idea
+.vscode
+.run
+
+# Build output and downloaded tools, rebuilt inside the image
+target
+**/node_modules
+
+# Secrets
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+
+# Junk and local reference files
+**/*.log
+**/.DS_Store
+paper-invoice*.png

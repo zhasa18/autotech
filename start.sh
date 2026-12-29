@@ -45,7 +45,7 @@ if running "$APP_PID_FILE"; then
 	echo "The app is already running (PID $(cat "$APP_PID_FILE"))."
 else
 	echo "Starting Postgres..."
-	docker compose up -d --wait
+	docker compose up -d --wait postgres
 
 	echo "Starting the app (log: $APP_LOG)..."
 	# setsid gives Maven and the JVM it forks their own process group, so stop.sh can end both at once.

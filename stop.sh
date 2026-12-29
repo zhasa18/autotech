@@ -30,5 +30,5 @@ stop_group .run/vite.pid Vite
 stop_group .run/app.pid "The app"
 
 echo "Stopping Postgres..."
-docker compose stop
+docker compose stop postgres
 echo "Stopped."
