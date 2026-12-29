@@ -1,3 +1,8 @@
+server:
+  # This profile has a committed login, so only this computer may connect. The Docker image
+  # overrides this with SERVER_ADDRESS.
+  address: 127.0.0.1
+
 spring:
   docker:
     compose:

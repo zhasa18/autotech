@@ -11,7 +11,7 @@ APP_PID_FILE="$RUN_DIR/app.pid"
 APP_LOG="$RUN_DIR/app.log"
 VITE_PID_FILE="$RUN_DIR/vite.pid"
 VITE_LOG="$RUN_DIR/vite.log"
-APP_READY_URL=http://localhost:8080/actuator/health/readiness
+APP_READY_URL=http://127.0.0.1:8080/actuator/health/readiness
 VITE_URL=http://localhost:3000
 TIMEOUT_SECONDS=120
 

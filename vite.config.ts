@@ -16,7 +16,9 @@ export default defineConfig({
 		// `npm run dev` serves the app on :3000 with hot reload and passes API calls to the
 		// Spring Boot app on :8080, so cookies (session and CSRF) work as in production.
 		proxy: {
-			'/api': 'http://localhost:8080',
+			// Not localhost: Node may try ::1 first, and the dev app listens on 127.0.0.1 only.
+			// Don't run Vite with --host: this proxy would expose the app, and its dev login, to the network.
+			'/api': 'http://127.0.0.1:8080',
 		},
 	},
 	test: {
