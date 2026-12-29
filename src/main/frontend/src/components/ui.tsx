@@ -2,26 +2,48 @@
 import { useEffect, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
 import { Link } from 'react-router';
 
-const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2';
-const buttonBase = 'inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold shadow-sm disabled:opacity-60 ' + focusRing;
-export const primaryButton = buttonBase + ' bg-stone-900 text-white hover:bg-stone-700';
-export const secondaryButton = buttonBase + ' border border-stone-300 bg-white text-stone-800 hover:bg-stone-50';
-export const quietLink = 'text-sm text-stone-600 underline hover:text-stone-900';
-export const card = 'rounded-2xl border border-stone-200 bg-white p-6 shadow-sm';
-/** Small uppercase heading used above groups of details. */
-export const eyebrow = 'text-xs font-semibold uppercase tracking-wider text-stone-500';
+const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-ink';
+const buttonBase = 'inline-flex items-center justify-center gap-2 border-2 border-ink px-4 py-1.5 font-display text-[17px] font-bold uppercase tracking-wider disabled:opacity-60 ' + focusRing;
+/** Gold with a hard shadow: the one main action on a page. */
+export const primaryButton = buttonBase + ' bg-gold text-gold-ink shadow-block hover:brightness-105 active:translate-x-px active:translate-y-px active:shadow-none';
+export const secondaryButton = buttonBase + ' bg-white text-ink hover:bg-cream-light';
+export const quietLink = 'text-sm text-muted underline hover:text-ink';
+export const card = 'border-2 border-ink bg-white p-5';
+/** Condensed uppercase label used above values and groups of details. */
+export const eyebrow = 'font-display text-sm font-semibold uppercase tracking-widest text-muted';
+/** Black table head row. */
+export const tableHead = 'bg-ink text-left font-display text-[15px] uppercase tracking-widest text-white';
 
 export function inputClass(invalid: boolean, extra = '') {
 	return (
-		'block w-full rounded-lg border bg-white px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-4 ' +
+		'block w-full rounded-none border bg-white px-3 py-2 text-[15px] focus:outline-none focus:ring-2 ' +
 		(invalid
-			? 'border-red-500 focus:border-red-500 focus:ring-red-500/15'
-			: 'border-stone-300 focus:border-orange-400 focus:ring-orange-500/15') +
+			? 'border-red-700 ring-1 ring-red-700 focus:ring-red-700'
+			: 'border-ink/60 focus:border-ink focus:ring-gold') +
 		(extra ? ' ' + extra : '')
 	);
 }
 
-/** Page title bar: breadcrumb, heading and the page's main actions. */
+/** A ruled box with a title strip, like a section of a paper form. */
+export function Box({ title, aside, children, className = '', bodyClassName = 'px-4 py-3' }: {
+	title: ReactNode;
+	aside?: ReactNode;
+	children: ReactNode;
+	className?: string;
+	bodyClassName?: string;
+}) {
+	return (
+		<section className={'border-2 border-ink bg-white ' + className}>
+			<div className="flex items-center justify-between gap-3 border-b-2 border-ink bg-cream-light px-4 py-1.5">
+				<h2 className="font-display text-[15px] font-bold uppercase tracking-widest">{title}</h2>
+				{aside && <div className="hidden text-right text-sm text-muted sm:block">{aside}</div>}
+			</div>
+			<div className={bodyClassName}>{children}</div>
+		</section>
+	);
+}
+
+/** Page title: breadcrumb, heading and the page's main actions. */
 export function PageHeader({ crumb, title, badge, subtitle, actions }: {
 	crumb?: ReactNode;
 	title: ReactNode;
@@ -30,21 +52,22 @@ export function PageHeader({ crumb, title, badge, subtitle, actions }: {
 	actions?: ReactNode;
 }) {
 	return (
-		<header className="border-b border-stone-200 bg-white/70 px-4 pt-6 pb-5 md:px-10 md:pt-7 md:pb-6">
-			{crumb && <div className="text-xs font-medium text-stone-500">{crumb}</div>}
-			<div className="mt-1.5 flex flex-wrap items-end justify-between gap-4">
-				<div>
-					<div className="flex flex-wrap items-center gap-3">
-						<h1 className="text-2xl font-bold tracking-tight md:text-[26px]">{title}</h1>
-						{badge}
-					</div>
-					{subtitle && <p className="mt-1 text-sm text-stone-500">{subtitle}</p>}
+		<header className="mb-6">
+			{crumb && <div className="font-display text-[15px] font-semibold uppercase tracking-wider text-muted">{crumb}</div>}
+			<div className="mt-1 flex flex-wrap items-end justify-between gap-4">
+				<div className="flex flex-wrap items-center gap-3">
+					<h1 className="font-display text-[34px] leading-none font-bold uppercase tracking-wide md:text-[44px]">{title}</h1>
+					{badge}
 				</div>
-				{actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+				{actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
 			</div>
+			{subtitle && <p className="mt-1.5 text-[15px] text-muted">{subtitle}</p>}
 		</header>
 	);
 }
+
+/** Every signed-in page sits in the same centred column. */
+export const pageColumn = 'mx-auto max-w-[1180px] px-4 py-5 md:px-8 md:py-7';
 
 export type PaymentStatus = 'Paid' | 'Partial' | 'Unpaid';
 
@@ -56,30 +79,24 @@ export function paymentStatus(totalCents: number, balanceCents: number): Payment
 	return balanceCents >= totalCents ? 'Unpaid' : 'Partial';
 }
 
+/** A rubber-stamp style label: PAID, OPEN or PART PAID. */
 export function StatusBadge({ totalCents, balanceCents }: { totalCents: number; balanceCents: number }) {
 	const status = paymentStatus(totalCents, balanceCents);
-	const styles = {
-		Paid: ['bg-emerald-50 text-emerald-700 ring-emerald-600/20', 'bg-emerald-500'],
-		Partial: ['bg-amber-50 text-amber-800 ring-amber-600/25', 'bg-amber-500'],
-		Unpaid: ['bg-rose-50 text-rose-700 ring-rose-600/20', 'bg-rose-500'],
+	const [label, styles] = {
+		Paid: ['Paid', 'bg-maroon text-white'],
+		Partial: ['Part paid', 'border border-ink bg-white text-ink'],
+		Unpaid: ['Open', 'bg-gold text-gold-ink'],
 	}[status];
 	return (
-		<span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${styles[0]}`}>
-			<span aria-hidden="true" className={`size-1.5 rounded-full ${styles[1]}`} />
-			{status}
+		<span className={`inline-block px-2 py-0.5 font-display text-[13px] leading-snug font-bold whitespace-nowrap uppercase tracking-widest ${styles}`}>
+			{label}
 		</span>
 	);
 }
 
-/** Part or Labor, with its own colour so the two are easy to tell apart. */
+/** Part or Labor, in the condensed label face. */
 export function TypeBadge({ label }: { label: string }) {
-	const labor = label === 'Labor';
-	return (
-		<span className={'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ' +
-			(labor ? 'bg-sky-50 text-sky-700 ring-sky-600/20' : 'bg-violet-50 text-violet-700 ring-violet-600/20')}>
-			{label}
-		</span>
-	);
+	return <span className="font-display text-[15px] font-semibold uppercase tracking-wider">{label}</span>;
 }
 
 export function useTitle(title: string | null) {
@@ -95,7 +112,7 @@ export function FieldError({ id, message }: { id: string; message?: string }) {
 		return null;
 	}
 	return (
-		<p id={id} className="mt-1 text-sm text-red-600">
+		<p id={id} className="mt-1 text-sm font-medium text-red-700">
 			{message}
 		</p>
 	);
@@ -118,7 +135,7 @@ type TextFieldProps = {
 export function TextField({ id, label, value, onValueChange, error, className, ...rest }: TextFieldProps) {
 	return (
 		<div className={className}>
-			<label htmlFor={id} className="mb-1.5 block text-[13px] font-medium text-stone-700">
+			<label htmlFor={id} className="mb-1 block font-display text-sm font-semibold uppercase tracking-wider text-muted">
 				{label}
 			</label>
 			<input
@@ -148,7 +165,7 @@ type SelectFieldProps = {
 export function SelectField({ id, label, value, onValueChange, error, children, ...rest }: SelectFieldProps) {
 	return (
 		<div>
-			<label htmlFor={id} className="mb-1.5 block text-[13px] font-medium text-stone-700">
+			<label htmlFor={id} className="mb-1 block font-display text-sm font-semibold uppercase tracking-wider text-muted">
 				{label}
 			</label>
 			<select
@@ -169,12 +186,12 @@ export function SelectField({ id, label, value, onValueChange, error, children, 
 
 export function Alert({ kind, children }: { kind: 'error' | 'success' | 'warning'; children: ReactNode }) {
 	const styles = {
-		error: 'border-red-200 bg-red-50 text-red-800',
-		success: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-		warning: 'border-amber-200 bg-amber-50 text-amber-900',
+		error: 'border-red-800 bg-red-50 text-red-900',
+		success: 'border-ink bg-white text-ink',
+		warning: 'border-ink bg-gold/30 text-ink',
 	}[kind];
 	return (
-		<div role={kind === 'error' ? 'alert' : 'status'} className={`rounded-xl border p-4 text-sm ${styles}`}>
+		<div role={kind === 'error' ? 'alert' : 'status'} className={`border-2 p-4 text-[15px] ${styles}`}>
 			{children}
 		</div>
 	);
@@ -184,8 +201,8 @@ export function NotFoundPage() {
 	useTitle('Page not found - Autotech');
 	return (
 		<main className="mx-auto max-w-2xl px-4 py-16 text-center">
-			<h1 className="text-3xl font-semibold tracking-tight">Page not found</h1>
-			<p className="mt-3 text-stone-600">That page or invoice doesn't exist.</p>
+			<h1 className="font-display text-4xl font-bold uppercase tracking-wide">Page not found</h1>
+			<p className="mt-3 text-muted">That page or invoice doesn't exist.</p>
 			<p className="mt-6">
 				<Link to="/invoices" className={primaryButton}>
 					Back to all invoices

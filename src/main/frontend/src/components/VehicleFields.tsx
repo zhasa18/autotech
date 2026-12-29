@@ -101,5 +101,5 @@ function Options({ id, values }: { id: string; values: string[] }) {
 }
 
 function Hint({ children }: { children: ReactNode }) {
-	return <p role="status" className="mt-1 text-xs text-stone-500">{children}</p>;
+	return <p role="status" className="mt-1 text-xs text-muted">{children}</p>;
 }
