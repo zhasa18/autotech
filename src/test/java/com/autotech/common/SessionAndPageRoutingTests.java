@@ -17,7 +17,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest({ SessionController.class, SpaController.class })
-@Import(SecurityConfig.class)
+@Import({ SecurityConfig.class, ClockConfig.class })
 class SessionAndPageRoutingTests {
 
 	private final MockMvc mockMvc;

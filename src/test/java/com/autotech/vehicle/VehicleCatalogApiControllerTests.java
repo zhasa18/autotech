@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 
+import com.autotech.common.ClockConfig;
 import com.autotech.common.SecurityConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,7 +21,7 @@ import org.springframework.web.client.ResourceAccessException;
 
 // Uses the real service with mocked models and vPIC, so the make list is covered too.
 @WebMvcTest(VehicleCatalogApiController.class)
-@Import({ SecurityConfig.class, VehicleCatalogService.class })
+@Import({ SecurityConfig.class, ClockConfig.class, VehicleCatalogService.class })
 class VehicleCatalogApiControllerTests {
 
 	private final MockMvc mockMvc;

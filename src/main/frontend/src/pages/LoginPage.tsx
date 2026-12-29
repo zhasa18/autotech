@@ -27,9 +27,7 @@ export default function LoginPage() {
 			await signIn(user, password);
 		}
 		catch (e) {
-			setError(e instanceof ApiError && e.status === 401
-				? 'Incorrect username or password.'
-				: 'Could not sign in. Please try again.');
+			setError(errorMessage(e));
 		}
 		finally {
 			setBusy(false);
@@ -81,6 +79,17 @@ export default function LoginPage() {
 			</div>
 		</main>
 	);
+}
+
+function errorMessage(error: unknown) {
+	if (error instanceof ApiError && error.status === 401) {
+		return 'Incorrect username or password.';
+	}
+	// Too many attempts: the server says how long to wait.
+	if (error instanceof ApiError && error.status === 429 && error.detail) {
+		return `${error.message}. ${error.detail}`;
+	}
+	return 'Could not sign in. Please try again.';
 }
 
 const fieldLabel = 'mb-1 block font-display text-sm font-semibold uppercase tracking-wider text-muted';
