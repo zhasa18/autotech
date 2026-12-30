@@ -81,7 +81,7 @@ You need JDK 21, with `JAVA_HOME` pointing to it, and Docker. Node is optional: 
 | http://localhost:3000 | Develop here. React changes appear instantly; `/api` calls go to port 8080. |
 | http://localhost:8080 | The app as Maven built it. |
 
-Sign in with the dev user set in [`application-dev.yml`](src/main/resources/application-dev.yml). Because that login is committed, the dev server only accepts connections from this computer.
+Sign in with the development login in `application-dev.yml`. It is public, so it is only for your own computer: the dev server refuses connections from anywhere else, and that login must never work on a hosted copy.
 
 Java changes restart the app automatically through Spring Boot DevTools once they are compiled, for example by your editor on save.
 
@@ -147,7 +147,7 @@ Java code is in `src/main/java/com/autotech`, and the React app is in `src/main/
 | File | What it does |
 | --- | --- |
 | `*/*ApiController.java` | REST endpoints the React pages call, such as `/api/invoices` and `/api/customers`. |
-| `common/SecurityConfig.java` | Session login at `POST /api/login`, logout at `POST /api/logout`, and a CSRF token in the `XSRF-TOKEN` cookie. API calls without a session get 401 and the app shows its sign-in screen. |
+| `common/SecurityConfig.java` | Sign-in, sign-out and CSRF protection. Every API call needs a signed-in session. |
 | `common/SpaController.java` | Returns the React app for page URLs such as `/invoices/42/edit`, so refreshing any page works. |
 | `common/ApiExceptionHandler.java` | Turns validation failures into 400 responses with an `errors` map from field to message, which the forms show next to each field. |
 | `vehicle/VehicleCatalogService.java` | The makes and models offered on the invoice form. |
@@ -167,9 +167,9 @@ These commands are for the Docker setup from [Quick start](#quick-start).
 | Update | `git pull && docker compose up --build -d` |
 | **Delete all data, permanently** | `docker compose down -v` |
 
-`DB_USERNAME` and `DB_PASSWORD` take effect only when the database is first created. If the `autotech-db` volume already exists, for example from development, keep the values it was created with (`autotech` by default).
+`DB_USERNAME` and `DB_PASSWORD` take effect only when the database is first created. If the `autotech-db` volume already exists, for example from development, keep the values it was created with.
 
-Sign-in is refused for up to 15 minutes to an address that fails 5 times within 15 minutes. The count is kept in memory, so restarting the app clears it.
+Repeated failed sign-ins from one address are blocked for a while.
 
 ### Opening it on other devices
 
@@ -182,7 +182,16 @@ The app only accepts connections from this computer, and it is served over plain
 
 Then change `127.0.0.1:${APP_PORT:-8080}:8080` in `compose.yaml` to `${APP_PORT:-8080}:8080` and run `docker compose up -d`.
 
-Sign-in attempts are limited per client address (per /64 network for IPv6). In some Docker setups every device shows up as one address, so one device's failed attempts can lock out the others. To check, fail a sign-in from a second device and look at the address logged in `docker compose logs app`.
+In some Docker setups every device shows up as one address, so they share one sign-in limit. To check, fail a sign-in from a second device and look at the address logged in `docker compose logs app`.
+
+### Putting it on a hosting service
+
+The setup above is for one computer or a private network, not the public internet. A hosted copy needs at least:
+
+- **Its own secrets.** Set a unique sign-in name, a long sign-in password and a different database password in the host's secret settings. Never commit them.
+- **No development login.** Check that the development login is refused, and never run `./seed.sh` there.
+- **HTTPS only**, with secure session cookies.
+- **A private database** that only the app can reach, with automatic backups.
 
 ### Health checks
 
