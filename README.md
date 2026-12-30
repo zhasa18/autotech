@@ -81,7 +81,7 @@ You need JDK 21, with `JAVA_HOME` pointing to it, and Docker. Node is optional: 
 | http://localhost:3000 | Develop here. React changes appear instantly; `/api` calls go to port 8080. |
 | http://localhost:8080 | The app as Maven built it. |
 
-Sign in with the development login in `application-dev.yml`. It is public, so it is only for your own computer: the dev server refuses connections from anywhere else, and that login must never work on a hosted copy.
+Sign in with the development login in `application-dev.yml`. It is only for your own computer: the dev server refuses connections from anywhere else.
 
 Java changes restart the app automatically through Spring Boot DevTools once they are compiled, for example by your editor on save.
 
@@ -183,15 +183,6 @@ The app only accepts connections from this computer, and it is served over plain
 Then change `127.0.0.1:${APP_PORT:-8080}:8080` in `compose.yaml` to `${APP_PORT:-8080}:8080` and run `docker compose up -d`.
 
 In some Docker setups every device shows up as one address, so they share one sign-in limit. To check, fail a sign-in from a second device and look at the address logged in `docker compose logs app`.
-
-### Putting it on a hosting service
-
-The setup above is for one computer or a private network, not the public internet. A hosted copy needs at least:
-
-- **Its own secrets.** Set a unique sign-in name, a long sign-in password and a different database password in the host's secret settings. Never commit them.
-- **No development login.** Check that the development login is refused, and never run `./seed.sh` there.
-- **HTTPS only**, with secure session cookies.
-- **A private database** that only the app can reach, with automatic backups.
 
 ### Health checks
 
